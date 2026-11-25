@@ -213,11 +213,19 @@ async def generate_session(
             **resolve_technique(p, ts.is_deload),
         }
 
-        if last is None:
+        if last is None or meso.athlete_picks_load:
             # Sin ningun peso previo el motor no tiene de donde partir. Si el
             # coach fijo uno para esta semana (kg o %) se usa directo; si no,
-            # el ejercicio sale en blanco y el atleta escribe el suyo.
+            # el ejercicio sale en blanco y el atleta escribe el suyo. En un
+            # bloque donde el atleta pone la carga, siempre es asi.
             load_kg, sets = resolve_without_history(mex, week_number, one_rm_kg)
+            why = (
+                "carga pautada por tu coach"
+                if load_kg is not None
+                else "Elige tú el peso para el RIR de hoy"
+                if meso.athlete_picks_load
+                else FIRST_SESSION_WHY
+            )
             session.add(
                 SessionExercise(
                     session_id=ts.id,
@@ -226,7 +234,7 @@ async def generate_session(
                     planned_load_kg=load_kg,
                     planned_sets=sets,
                     policy_version=POLICY_VERSION,
-                    why=FIRST_SESSION_WHY if load_kg is None else "carga pautada por tu coach",
+                    why=why,
                     **frozen_backoff,
                 )
             )

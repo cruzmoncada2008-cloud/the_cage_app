@@ -25,6 +25,7 @@ from datetime import date
 from enum import StrEnum
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     Float,
@@ -35,6 +36,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -242,6 +244,13 @@ class Mesocycle(Base, TimestampMixin):
     #: Cuantos dias de entrenamiento tiene cada semana. El reparto de ejercicios
     #: entre esos dias es fijo para todo el bloque (`MesocycleExercise.day_number`).
     days_per_week: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+    #: El atleta pone el peso en cada set: el motor nunca propone carga, solo las
+    #: series, las reps y el RIR. Para bloques copiados de una hoja que pauta por
+    #: RIR/RPE y no por kilos.
+    athlete_picks_load: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
     exercises: Mapped[list[MesocycleExercise]] = relationship(
         back_populates="mesocycle",

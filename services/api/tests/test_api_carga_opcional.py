@@ -241,6 +241,49 @@ async def test_completar_con_peso_alimenta_la_siguiente_sesion(
 
 
 @pytest.mark.asyncio
+async def test_si_el_atleta_pone_la_carga_el_motor_no_propone_peso(
+    client: AsyncClient, mundo: dict, session
+) -> None:
+    """Con historico y todo, un bloque donde el atleta pone la carga sale en blanco."""
+    from sqlalchemy import update
+
+    from app.models import Mesocycle
+
+    meso = (await _crear_meso(client, mundo, [_accesorio(mundo)])).json()
+    await session.execute(
+        update(Mesocycle)
+        .where(Mesocycle.id == uuid.UUID(meso["id"]))
+        .values(athlete_picks_load=True)
+    )
+    await session.commit()
+
+    s1 = (await _sesion(client, mundo, meso["id"], semana=1)).json()
+    se_id = s1["exercises"][0]["id"]
+    await client.post(
+        f"/api/v1/sessions/{s1['id']}/sets",
+        headers=mundo["ca"],
+        json={
+            "sets": [
+                {
+                    "clientId": str(uuid.uuid4()),
+                    "sessionExerciseId": se_id,
+                    "index": 0,
+                    "weightKg": 40.0,
+                    "reps": "10",
+                    "done": True,
+                }
+            ]
+        },
+    )
+    await client.post(f"/api/v1/sessions/{s1['id']}/complete", headers=mundo["ca"])
+
+    ex2 = (await _sesion(client, mundo, meso["id"], semana=2)).json()["exercises"][0]
+    assert ex2["plannedLoadKg"] is None
+    assert "Elige tú el peso" in ex2["why"]
+    assert (ex2["repLo"], ex2["repHi"]) == (8, 12)
+
+
+@pytest.mark.asyncio
 async def test_completar_sin_registrar_peso_deja_la_siguiente_en_blanco(
     client: AsyncClient, mundo: dict
 ) -> None:
