@@ -240,6 +240,12 @@ export interface SessionExerciseOut {
   techniqueAmount?: number | null;
   /** null en la primera sesión de un ejercicio sin arranque todavía. */
   plannedLoadKg: number | null;
+  /**
+   * Rango de reps de ESTA semana. Solo llega sin peso (`plannedLoadKg` null),
+   * cuando las series no traen `targetReps`.
+   */
+  repLo?: number | null;
+  repHi?: number | null;
   /** Con back-off, solo los top sets. */
   plannedSets: number;
   backoffSets: number | null;

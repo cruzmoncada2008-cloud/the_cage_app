@@ -44,6 +44,8 @@ interface Props {
   techniqueTag?: string;
   /** Los pesos de las bajadas de un drop set, ya formateados: "→ 42,5 → 32,5". */
   chain?: string;
+  /** Rango de reps de la semana ("8-12"). Se enseña cuando no hay reps objetivo. */
+  repsHint?: string | null;
 
   onToggle: () => void;
   onReport: () => void;
@@ -66,6 +68,7 @@ export const SetRow = memo(function SetRow({
   kind,
   techniqueTag,
   chain,
+  repsHint,
   onToggle,
   onReport,
 }: Props) {
@@ -117,7 +120,7 @@ export const SetRow = memo(function SetRow({
 
         <View style={styles.cell}>
           <Text style={[styles.value, done && styles.valueDone, repsChanged && styles.valueChanged]}>
-            {shownReps ?? '—'}
+            {shownReps ?? repsHint ?? '—'}
             {done && loggedSubSets ? (
               <Text style={styles.subSets}>+{loggedSubSets}</Text>
             ) : null}

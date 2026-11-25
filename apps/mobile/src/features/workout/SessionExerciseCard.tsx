@@ -19,7 +19,7 @@ import type { SessionExerciseOut } from '@/api/types';
 import { SET_COLUMNS, SetRow } from './SetRow';
 import { TechniquePanel } from './TechniquePanel';
 import { muscleLabel } from '@/lib/muscles';
-import { formatRest } from '@/lib/prescription';
+import { formatRest, repsLabel } from '@/lib/prescription';
 import { type TechniquePlan, dropWeights, techniqueOf, techniqueTag } from '@/lib/technique';
 import { type Unit, formatNumber } from '@/lib/units';
 import { color, palette, radius, space, type } from '@/theme/tokens';
@@ -182,6 +182,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
               unit={unit}
               targetWeightKg={s.targetWeightKg}
               targetReps={s.targetReps}
+              repsHint={repsLabel(exercise.repLo, exercise.repHi)}
               why={s.why}
               loggedWeightKg={s.loggedWeightKg}
               loggedReps={s.loggedReps}

@@ -57,6 +57,7 @@ from app.services.planning import (
     NEUTRAL_FEEDBACK,
     apply_prescription,
     last_performance,
+    rep_range_for,
     rest_seconds_for,
     sets_for,
     target_rir_for,
@@ -403,6 +404,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
             # Se congelo sin ningun peso: no hay motor que ejecutar ni
             # objetivos que calcular. Las series salen en blanco y el atleta
             # escribe lo suyo; lo ya registrado se sigue mostrando igual.
+            rep_lo, rep_hi = rep_range_for(mex, ts.week_number)
             out.append(
                 SessionExerciseOut(
                     id=se.id,
@@ -416,6 +418,8 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
                     technique_rounds=se.technique_rounds,
                     technique_amount=se.technique_amount,
                     planned_load_kg=None,
+                    rep_lo=rep_lo,
+                    rep_hi=rep_hi,
                     planned_sets=se.planned_sets,
                     backoff_sets=se.backoff_sets,
                     backoff_reps=se.backoff_reps,

@@ -261,6 +261,14 @@ def target_rir_for(mex: MesocycleExercise, week_number: int, is_deload: bool) ->
     return DELOAD_RIR if is_deload else mex.target_rir
 
 
+def rep_range_for(mex: MesocycleExercise, week_number: int) -> tuple[int, int]:
+    """El rango de reps de esa semana: el del coach si lo puso, si no el del ejercicio."""
+    p = effective_prescription(mex, week_number)
+    if p is not None and p.rep_lo is not None and p.rep_hi is not None:
+        return p.rep_lo, p.rep_hi
+    return mex.rep_lo, mex.rep_hi
+
+
 def resolve_plan(
     exercise: Exercise,
     mex: MesocycleExercise,

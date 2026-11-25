@@ -193,6 +193,21 @@ async def test_primera_sesion_de_accesorio_sin_carga_sale_en_blanco(
 
 
 @pytest.mark.asyncio
+async def test_sin_carga_la_sesion_trae_el_rango_de_reps_de_la_semana(
+    client: AsyncClient, mundo: dict
+) -> None:
+    """Sin peso las series no traen reps: el rango es lo que le dice al atleta cuantas tocan."""
+    semana2 = {"weekNumber": 2, "repLo": 6, "repHi": 6}
+    meso = (await _crear_meso(client, mundo, [_accesorio(mundo, weeks=[semana2])])).json()
+
+    s1 = (await _sesion(client, mundo, meso["id"], semana=1)).json()["exercises"][0]
+    s2 = (await _sesion(client, mundo, meso["id"], semana=2)).json()["exercises"][0]
+
+    assert (s1["repLo"], s1["repHi"]) == (8, 12)
+    assert (s2["repLo"], s2["repHi"]) == (6, 6)
+
+
+@pytest.mark.asyncio
 async def test_completar_con_peso_alimenta_la_siguiente_sesion(
     client: AsyncClient, mundo: dict
 ) -> None:

@@ -42,6 +42,7 @@ import { GenerateSessionSheet } from '@/features/workout/GenerateSessionSheet';
 import { type HistoryTarget, HistorySheet } from '@/features/workout/HistorySheet';
 import { nextUpText } from '@/lib/days';
 import { muscleLabel } from '@/lib/muscles';
+import { repsLabel } from '@/lib/prescription';
 import { joinParts, techniqueOf } from '@/lib/technique';
 import { warmupSets } from '@/lib/warmup';
 import { useApp } from '@/stores/app';
@@ -396,6 +397,7 @@ export default function WorkoutScreen() {
           targetReps={focus.set.targetReps}
           why={focus.set.why || focus.exercise.why}
           rir={focus.exercise.targetRir ?? null}
+          reps={repsLabel(focus.exercise.repLo, focus.exercise.repHi)}
           barbell={focus.barbell}
           warmup={
             // Solo antes del primer set de un ejercicio con barra y peso pautado.

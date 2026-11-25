@@ -402,6 +402,11 @@ class SessionExerciseOut(ApiModel):
     #: todavia un peso real. El atleta lo escribe el mismo en la sesion.
     planned_load_kg: float | None
     planned_sets: int
+    #: Rango de reps de ESTA semana. Solo viaja cuando no hay peso
+    #: (`planned_load_kg` null): ahi las series salen sin `target_reps` y esto
+    #: es lo unico que le dice al atleta cuantas reps tocan.
+    rep_lo: int | None = None
+    rep_hi: int | None = None
     #: Back-offs congelados, en kilos. null = sin back-off.
     backoff_sets: int | None = None
     backoff_reps: int | None = None

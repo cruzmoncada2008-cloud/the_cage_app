@@ -23,6 +23,8 @@ interface Props {
   why: string;
   /** Reps a dejar en reserva esta semana. null si la sesión no lo trae. */
   rir: number | null;
+  /** Rango de reps de la semana ("8-12"), para cuando no hay peso pautado. */
+  reps?: string | null;
   /** El ejercicio se hace con barra: tiene sentido dibujar los discos. */
   barbell: boolean;
   /**
@@ -44,6 +46,7 @@ export function FocusSet({
   targetReps,
   why,
   rir,
+  reps,
   barbell,
   warmup,
   onDone,
@@ -139,7 +142,17 @@ export function FocusSet({
           {rir !== null ? <Text style={styles.rir}>deja {rir} en reserva</Text> : null}
         </View>
       ) : (
-        <Text style={styles.noTarget}>Sin carga pautada todavía</Text>
+        <View style={styles.load}>
+          {reps ? (
+            <>
+              <Text style={styles.num}>{reps}</Text>
+              <Text style={styles.unit}>reps</Text>
+            </>
+          ) : (
+            <Text style={styles.noTarget}>Sin carga pautada todavía</Text>
+          )}
+          {rir !== null ? <Text style={styles.rir}>deja {rir} en reserva</Text> : null}
+        </View>
       )}
 
       {hasTarget && barbell && unit === 'kg' ? <LoadedBar kg={targetWeightKg} /> : null}
