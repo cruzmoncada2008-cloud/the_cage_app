@@ -342,3 +342,51 @@ async def test_primera_sesion_de_basico_sin_arranque_usa_la_carga_de_la_semana(
     assert ex["plannedLoadKg"] == 100.0
     assert len(ex["sets"]) == 4
     assert ex["sets"][0]["targetWeightKg"] == 100.0
+
+
+# ── Sets que no se hicieron ──────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_un_set_saltado_guarda_el_motivo_y_no_cuenta_como_hecho(
+    client: AsyncClient, mundo: dict
+) -> None:
+    meso = (await _crear_meso(client, mundo, [_accesorio(mundo)])).json()
+    s1 = (await _sesion(client, mundo, meso["id"])).json()
+    se_id = s1["exercises"][0]["id"]
+
+    def set_(index: int, **extra: object) -> dict:
+        return {"clientId": str(uuid.uuid4()), "sessionExerciseId": se_id, "index": index, **extra}
+
+    url = f"/api/v1/sessions/{s1['id']}/sets"
+    r = await client.post(url, headers=mundo["ca"], json={"sets": [set_(0, skipReason="  Dolor de hombro ")]})
+    assert r.status_code == 200, r.text
+
+    # Sin motivo, o hecho y saltado a la vez, no entra.
+    for bad in (set_(1, skipReason="   "), set_(1, skipReason="x", done=True)):
+        r = await client.post(url, headers=mundo["ca"], json={"sets": [bad]})
+        assert r.status_code == 422, r.text
+
+    got = await client.get(f"/api/v1/sessions/{s1['id']}", headers=mundo["ca"])
+    first = got.json()["exercises"][0]["sets"][0]
+    assert first["skipReason"] == "Dolor de hombro"
+    assert first["done"] is False
+
+
+@pytest.mark.asyncio
+async def test_volver_a_registrar_el_mismo_set_con_otro_client_id_lo_actualiza(
+    client: AsyncClient, mundo: dict
+) -> None:
+    """El telefono genera un clientId por cada cambio: el set es el mismo, la fila tambien."""
+    meso = (await _crear_meso(client, mundo, [_accesorio(mundo)])).json()
+    s1 = (await _sesion(client, mundo, meso["id"])).json()
+    se_id = s1["exercises"][0]["id"]
+    url = f"/api/v1/sessions/{s1['id']}/sets"
+
+    for body in ({"skipReason": "Fatiga"}, {"done": False}):
+        item = {"clientId": str(uuid.uuid4()), "sessionExerciseId": se_id, "index": 0, **body}
+        r = await client.post(url, headers=mundo["ca"], json={"sets": [item]})
+        assert r.status_code == 200, r.text
+
+    got = await client.get(f"/api/v1/sessions/{s1['id']}", headers=mundo["ca"])
+    assert got.json()["exercises"][0]["sets"][0]["skipReason"] is None

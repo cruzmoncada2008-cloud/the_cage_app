@@ -218,6 +218,8 @@ export interface PlannedSetOut {
   backoff: boolean;
   /** Las partes después de la primera en un set con técnica: "4+3". */
   loggedSubSets?: string | null;
+  /** Por qué no se hizo. Un set saltado va con `done` en false. */
+  skipReason?: string | null;
 }
 
 export interface SessionExerciseOut {
@@ -309,6 +311,8 @@ export interface SetLogIn {
   done: boolean;
   /** ISO 8601. Cuándo lo marcó el atleta, no cuándo llegó al servidor. */
   loggedAt: string | null;
+  /** El set no se hizo, y por qué. Nunca junto con `done`. */
+  skipReason?: string | null;
 }
 
 export interface SyncResult {

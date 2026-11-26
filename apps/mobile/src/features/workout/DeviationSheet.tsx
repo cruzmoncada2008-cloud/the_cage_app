@@ -4,10 +4,15 @@
  * Es la única entrada numérica que tiene el atleta, y solo se abre cuando algo
  * no salió como estaba escrito. Por eso el formulario parte relleno con el
  * objetivo: si el atleta solo bajó una repetición, toca un botón y guarda.
+ *
+ * Desde aquí también se marca que el set —o lo que queda del ejercicio— no se
+ * hizo. El motivo es obligatorio: un hueco sin explicación no le dice nada al
+ * coach.
  */
 
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { color, palette, radius, space } from '@/theme/tokens';
 import { Unit, formatNumber, parseWeightInput } from '@/lib/units';
 
@@ -20,21 +25,35 @@ export interface DeviationTarget {
   targetReps: number | null;
   loggedWeightKg: number | null;
   loggedReps: string | null;
+  /** Motivo si el set ya está marcado como no hecho. */
+  skipReason: string | null;
+  /** Abrir directamente en "no se hizo". */
+  startSkip?: boolean;
 }
+
+/** Atajos: rellenan el motivo, que se puede seguir editando. */
+const REASONS = ['Dolor o molestia', 'Sin tiempo', 'Máquina ocupada', 'Fatiga'];
 
 interface Props {
   target: DeviationTarget | null;
   unit: Unit;
   onSave: (weightKg: number, reps: number) => void;
+  /** No se hizo: el motivo y si vale para todo lo que queda del ejercicio. */
+  onSkip: (reason: string, wholeExercise: boolean) => void;
+  /** Quita el "no se hizo": el set vuelve a pendiente. */
+  onUnskip: () => void;
   /** Vuelve a dejar el set exactamente como lo pautó el coach. */
   onReset: () => void;
   onClose: () => void;
 }
 
-export function DeviationSheet({ target, unit, onSave, onReset, onClose }: Props) {
+export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset, onClose }: Props) {
   const [weightText, setWeightText] = useState('');
   const [reps, setReps] = useState(0);
   const [error, setError] = useState(false);
+  const [skipping, setSkipping] = useState(false);
+  const [reason, setReason] = useState('');
+  const [whole, setWhole] = useState(false);
 
   useEffect(() => {
     if (!target) return;
@@ -43,7 +62,19 @@ export function DeviationSheet({ target, unit, onSave, onReset, onClose }: Props
     setWeightText(startKg === null ? '' : formatNumber(startKg, unit));
     setReps(Number.isFinite(startReps) ? startReps : (target.targetReps ?? 0));
     setError(false);
+    setSkipping(target.skipReason !== null || target.startSkip === true);
+    setReason(target.skipReason ?? '');
+    setWhole(false);
   }, [target, unit]);
+
+  function saveSkip() {
+    const r = reason.trim();
+    if (!r) {
+      setError(true);
+      return;
+    }
+    onSkip(r, whole);
+  }
 
   function save() {
     if (!target) return;
@@ -64,6 +95,97 @@ export function DeviationSheet({ target, unit, onSave, onReset, onClose }: Props
         <View style={styles.sheet}>
           <View style={styles.grabber} />
 
+          {skipping ? (
+            <>
+              <View style={styles.body}>
+                <Text style={styles.title}>¿Por qué no se hizo?</Text>
+                <Text style={styles.subject}>
+                  {target?.exerciseName} · set {(target?.index ?? 0) + 1}
+                </Text>
+
+                <View style={styles.chips}>
+                  {REASONS.map((r) => (
+                    <Pressable
+                      key={r}
+                      onPress={() => {
+                        setReason(r);
+                        setError(false);
+                      }}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.chip,
+                        reason === r && styles.chipOn,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.chipText, reason === r && styles.chipTextOn]}>{r}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <Text style={styles.fieldLabel}>Motivo</Text>
+                <TextInput
+                  value={reason}
+                  onChangeText={(t) => {
+                    setReason(t);
+                    setError(false);
+                  }}
+                  placeholder="Escribe qué pasó"
+                  placeholderTextColor={color.textFaint}
+                  maxLength={200}
+                  multiline
+                  accessibilityLabel="Motivo por el que no se hizo"
+                  style={[styles.input, styles.reason, error && styles.inputError]}
+                />
+                {error ? <Text style={styles.error}>El motivo es obligatorio.</Text> : null}
+
+                <View style={styles.scope}>
+                  {[false, true].map((w) => (
+                    <Pressable
+                      key={String(w)}
+                      onPress={() => setWhole(w)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: whole === w }}
+                      style={({ pressed }) => [
+                        styles.chip,
+                        styles.scopeItem,
+                        whole === w && styles.chipOn,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.chipText, whole === w && styles.chipTextOn]}>
+                        {w ? 'Todo el ejercicio' : 'Solo este set'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.actions}>
+                <Pressable
+                  onPress={() => {
+                    if (target?.skipReason != null) onUnskip();
+                    else if (target?.startSkip) onClose();
+                    else setSkipping(false);
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+                >
+                  <Text style={styles.secondaryText}>
+                    {target?.skipReason != null ? 'Quitar la X' : 'Volver'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={saveSkip}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+                >
+                  <Text style={styles.primaryText}>Guardar</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+          <>
           <View style={styles.body}>
             <Text style={styles.title}>¿Qué pasó?</Text>
             <Text style={styles.subject}>
@@ -120,6 +242,18 @@ export function DeviationSheet({ target, unit, onSave, onReset, onClose }: Props
                 Escribe un peso válido y al menos una repetición.
               </Text>
             ) : null}
+
+            <Pressable
+              onPress={() => {
+                setSkipping(true);
+                setError(false);
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.skipLink, pressed && styles.pressed]}
+            >
+              <Ionicons name="close-circle-outline" size={17} color={color.accent} />
+              <Text style={styles.skipLinkText}>No se hizo este set</Text>
+            </Pressable>
           </View>
 
           <View style={styles.actions}>
@@ -140,6 +274,8 @@ export function DeviationSheet({ target, unit, onSave, onReset, onClose }: Props
               <Text style={styles.primaryText}>Guardar</Text>
             </Pressable>
           </View>
+          </>
+          )}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -242,4 +378,28 @@ const styles = StyleSheet.create({
   },
   primaryText: { color: color.onAccent, fontSize: 14, fontWeight: '600' },
   pressed: { opacity: 0.6 },
+  skipLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    marginTop: space.xs,
+  },
+  skipLinkText: { color: color.accent, fontSize: 14, fontWeight: '600' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.sm },
+  chip: {
+    minHeight: 36,
+    paddingHorizontal: space.md,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: color.border,
+    borderRadius: radius.chip,
+  },
+  chipOn: { borderColor: color.accent, backgroundColor: color.rowHighlight },
+  chipText: { color: color.textMuted, fontSize: 13 },
+  chipTextOn: { color: color.text, fontWeight: '600' },
+  reason: { fontSize: 15, fontWeight: '400', minHeight: 72, textAlignVertical: 'top' },
+  scope: { flexDirection: 'row', gap: space.xs, marginTop: space.md },
+  scopeItem: { flex: 1, alignItems: 'center' },
 });

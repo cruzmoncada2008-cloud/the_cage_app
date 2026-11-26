@@ -35,6 +35,8 @@ interface Props {
   warmup?: { sets: WarmupSet[]; done: number; onChange: (done: number) => void };
   onDone: () => void;
   onReport: () => void;
+  /** Marcar que este set (o el ejercicio) no se hizo, con su motivo. */
+  onSkip: () => void;
 }
 
 export function FocusSet({
@@ -51,6 +53,7 @@ export function FocusSet({
   warmup,
   onDone,
   onReport,
+  onSkip,
 }: Props) {
   const hasTarget = targetWeightKg !== null && targetReps !== null;
   const warm = warmup !== undefined ? warmup.sets[warmup.done] : undefined;
@@ -185,6 +188,14 @@ export function FocusSet({
             <Text style={styles.cantText}>No pude</Text>
           </Pressable>
         ) : null}
+        <Pressable
+          onPress={onSkip}
+          accessibilityRole="button"
+          accessibilityLabel={`El set ${setNumber} no se hizo`}
+          style={({ pressed }) => [styles.cant, pressed && styles.pressed]}
+        >
+          <Text style={styles.cantText}>No se hizo</Text>
+        </Pressable>
       </View>
     </View>
   );

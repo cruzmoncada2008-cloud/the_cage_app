@@ -34,6 +34,7 @@ interface ResolvedSet {
   loggedSubSets: string | null;
   done: boolean;
   backoff: boolean;
+  skipReason: string | null;
 }
 
 interface Props {
@@ -78,7 +79,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
   onTechnique,
   onTechniqueSave,
 }: Props) {
-  const doneCount = sets.filter((s) => s.done).length;
+  const doneCount = sets.filter((s) => s.done || s.skipReason !== null).length;
   const allDone = doneCount === sets.length && sets.length > 0;
 
   const equipment = exercise.equipment ?? exercise.exercise?.equipment;
@@ -183,6 +184,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
               targetWeightKg={s.targetWeightKg}
               targetReps={s.targetReps}
               repsHint={repsLabel(exercise.repLo, exercise.repHi)}
+              skipReason={s.skipReason}
               why={s.why}
               loggedWeightKg={s.loggedWeightKg}
               loggedReps={s.loggedReps}
@@ -193,7 +195,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
               techniqueTag={isTech ? techniqueTag(plan.technique) : undefined}
               chain={isTech && drops !== null ? `→ ${drops.slice(1).map((w) => formatNumber(w, unit)).join(' → ')}` : undefined}
               // Marcar el set con técnica abre sus partes; desmarcarlo es como cualquier otro.
-              onToggle={isTech && !s.done ? onTechnique : () => onToggle(s.index)}
+              onToggle={isTech && !s.done && s.skipReason === null ? onTechnique : () => onToggle(s.index)}
               onReport={() => onReport(s.index)}
             />
             {isTech && techniqueOpen && !s.done ? (

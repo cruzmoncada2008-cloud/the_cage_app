@@ -71,6 +71,7 @@ export default function WorkoutScreen() {
   const openNext = useWorkout((s) => s.openNext);
   const toggleSet = useWorkout((s) => s.toggleSet);
   const reportSet = useWorkout((s) => s.reportSet);
+  const skipSets = useWorkout((s) => s.skipSets);
   const saveFeedback = useWorkout((s) => s.saveFeedback);
 
   const unit = useSession((s) => s.unit);
@@ -82,6 +83,8 @@ export default function WorkoutScreen() {
   const [deviation, setDeviation] = useState<{
     exerciseId: string;
     index: number;
+    /** Abrir directamente en "no se hizo". */
+    skip?: boolean;
   } | null>(null);
   const [generating, setGenerating] = useState(false);
   const [historyFor, setHistoryFor] = useState<HistoryTarget | null>(null);
@@ -121,6 +124,7 @@ export default function WorkoutScreen() {
           loggedWeightKg: s.loggedWeightKg,
           loggedReps: s.loggedReps,
           loggedSubSets: s.loggedSubSets ?? null,
+          skipReason: s.skipReason ?? null,
         }),
       })),
     }));
@@ -135,7 +139,9 @@ export default function WorkoutScreen() {
     for (const { exercise, sets } of resolved) {
       for (const s of sets) {
         total += 1;
-        if (s.done) {
+        if (s.skipReason !== null) {
+          done += 1;
+        } else if (s.done) {
           done += 1;
           // Sin ningún peso -ni registrado, ni planificado- no hay nada que
           // sumar al tonelaje: inventar un cero sería mentir sobre el volumen.
@@ -316,6 +322,8 @@ export default function WorkoutScreen() {
             targetReps: s.targetReps,
             loggedWeightKg: s.loggedWeightKg,
             loggedReps: s.loggedReps,
+            skipReason: s.skipReason,
+            startSkip: deviation.skip,
           };
         })();
 
@@ -428,6 +436,9 @@ export default function WorkoutScreen() {
           onReport={() =>
             setDeviation({ exerciseId: focus.exercise.id, index: focus.set.index })
           }
+          onSkip={() =>
+            setDeviation({ exerciseId: focus.exercise.id, index: focus.set.index, skip: true })
+          }
         />
       ) : null}
 
@@ -447,7 +458,9 @@ export default function WorkoutScreen() {
           const group = groups.get(exercise.muscle) ?? [];
           const firstOfGroup = group[0]?.exercise.id === exercise.id;
           const lastOfGroup = group[group.length - 1]?.exercise.id === exercise.id;
-          const groupDone = group.every((r) => r.sets.every((x) => x.done));
+          const groupDone = group.every((r) =>
+            r.sets.every((x) => x.done || x.skipReason !== null),
+          );
           const feedbackGiven = groupFeedback(exercise.muscle);
           return (
             <View
@@ -564,6 +577,22 @@ export default function WorkoutScreen() {
               rpe: null,
             });
           }
+          setDeviation(null);
+        }}
+        onSkip={(reason, wholeExercise) => {
+          if (deviation !== null) {
+            const row = resolved.find((r) => r.exercise.id === deviation.exerciseId);
+            // "Todo el ejercicio" es este set y todos los que no se hicieron todavía.
+            const indexes = wholeExercise
+              ? (row?.sets ?? []).filter((x) => !x.done || x.index === deviation.index).map((x) => x.index)
+              : [deviation.index];
+            void skipSets(deviation.exerciseId, indexes, reason);
+            Vibration.vibrate(TAP_MS);
+          }
+          setDeviation(null);
+        }}
+        onUnskip={() => {
+          if (deviation !== null) void skipSets(deviation.exerciseId, [deviation.index], null);
           setDeviation(null);
         }}
         onReset={() => setDeviation(null)}

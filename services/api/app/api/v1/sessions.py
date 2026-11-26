@@ -240,13 +240,21 @@ async def log_sets(body: SetLogBatch, ts: ReadableSession, session: SessionDep) 
             detail="Hay sets que no pertenecen a esta sesion",
         )
 
-    client_ids = [item.client_id for item in body.sets]
-    existing = await session.execute(select(SetLog).where(SetLog.client_id.in_(client_ids)))
-    by_client = {row.client_id: row for row in existing.scalars()}
+    # El telefono genera un clientId por CADA cambio de un set (marcar,
+    # desmarcar, corregir), asi que el mismo set llega con ids distintos: si no
+    # se busca tambien por su hueco (ejercicio + indice), el segundo choca con
+    # la restriccion unica y bloquea la cola del telefono entera.
+    existing = await session.execute(
+        select(SetLog).where(SetLog.session_exercise_id.in_(incoming))
+    )
+    rows = list(existing.scalars())
+    by_client = {row.client_id: row for row in rows}
+    by_slot = {(row.session_exercise_id, row.idx): row for row in rows}
 
     updated: list[str] = []
     for item in body.sets:
-        row = by_client.get(item.client_id)
+        slot = (item.session_exercise_id, item.index)
+        row = by_client.get(item.client_id) or by_slot.get(slot)
         if row is None:
             row = SetLog(
                 client_id=item.client_id,
@@ -254,14 +262,18 @@ async def log_sets(body: SetLogBatch, ts: ReadableSession, session: SessionDep) 
                 idx=item.index,
             )
             session.add(row)
+            by_slot[slot] = row
         else:
             updated.append(item.client_id)
+            row.client_id = item.client_id
+            by_client[item.client_id] = row
 
         row.weight_kg = item.weight_kg
         row.reps = item.reps
         row.rpe = item.rpe
         row.sub_sets = item.sub_sets
         row.done = item.done
+        row.skip_reason = item.skip_reason
         row.logged_at = item.logged_at or datetime.now(UTC)
 
     await session.commit()
@@ -455,6 +467,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
         # El plan sale de la fila, NO se vuelve a pedir al motor.
         plan = _frozen_plan(se, exercise)
         planned = sets_for(exercise, plan, _top_logs(se))
+        skipped = {log.idx: log.skip_reason for log in se.set_logs}
 
         out.append(
             SessionExerciseOut(
@@ -488,6 +501,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
                         logged_rpe=s.logged_rpe,
                         done=s.done,
                         logged_sub_sets=s.logged_sub_sets,
+                        skip_reason=skipped.get(s.index),
                     )
                     for s in planned
                 ]
@@ -541,6 +555,7 @@ def _backoff_out(se: SessionExercise) -> list[PlannedSetOut]:
                 logged_rpe=log.rpe if log is not None else None,
                 logged_sub_sets=log.sub_sets if log is not None else None,
                 done=bool(log.done) if log is not None else False,
+                skip_reason=log.skip_reason if log is not None else None,
                 backoff=True,
             )
         )
@@ -566,6 +581,7 @@ def _blank_sets(se: SessionExercise) -> list[PlannedSetOut]:
                 logged_rpe=log.rpe if log is not None else None,
                 logged_sub_sets=log.sub_sets if log is not None else None,
                 done=bool(log.done) if log is not None else False,
+                skip_reason=log.skip_reason if log is not None else None,
             )
         )
     return out

@@ -46,6 +46,8 @@ interface Props {
   chain?: string;
   /** Rango de reps de la semana ("8-12"). Se enseña cuando no hay reps objetivo. */
   repsHint?: string | null;
+  /** Motivo si el set no se hizo: la fila lleva una X roja. */
+  skipReason?: string | null;
 
   onToggle: () => void;
   onReport: () => void;
@@ -69,9 +71,11 @@ export const SetRow = memo(function SetRow({
   techniqueTag,
   chain,
   repsHint,
+  skipReason,
   onToggle,
   onReport,
 }: Props) {
+  const skipped = skipReason != null;
   const hasTarget = targetWeightKg !== null && targetReps !== null;
   const loggedRepsN = loggedReps == null ? null : parseInt(loggedReps, 10);
   const weightChanged =
@@ -86,7 +90,15 @@ export const SetRow = memo(function SetRow({
     deviated && (shownWeight ?? 0) * (shownReps ?? 0) > targetWeightKg * targetReps;
   // En la tabla, la explicación del set solo acompaña al que toca: en todas las
   // filas pendientes tapaba los números.
-  const note = done ? null : !hasTarget ? 'Registra tu peso con el check.' : isNext ? why : null;
+  const note = skipped
+    ? `No se hizo: ${skipReason}`
+    : done
+      ? null
+      : !hasTarget
+        ? 'Registra tu peso con el check.'
+        : isNext
+          ? why
+          : null;
 
   return (
     <View style={[styles.row, isNext && styles.rowNext]}>
@@ -109,8 +121,8 @@ export const SetRow = memo(function SetRow({
           ) : kind !== undefined ? (
             <Text style={styles.kind}>{kind === 'top' ? 'TOP' : 'B-O'}</Text>
           ) : null}
-          <Text style={[styles.value, done && styles.valueDone, weightChanged && styles.valueChanged]}>
-            {shownWeight === null ? '—' : formatNumber(shownWeight, unit)}
+          <Text style={[styles.value, (done || skipped) && styles.valueDone, weightChanged && styles.valueChanged]}>
+            {skipped || shownWeight === null ? '—' : formatNumber(shownWeight, unit)}
           </Text>
           {weightChanged ? (
             <Text style={styles.was}>{formatNumber(targetWeightKg, unit)}</Text>
@@ -119,8 +131,8 @@ export const SetRow = memo(function SetRow({
         </View>
 
         <View style={styles.cell}>
-          <Text style={[styles.value, done && styles.valueDone, repsChanged && styles.valueChanged]}>
-            {shownReps ?? repsHint ?? '—'}
+          <Text style={[styles.value, (done || skipped) && styles.valueDone, repsChanged && styles.valueChanged]}>
+            {skipped ? '—' : (shownReps ?? repsHint ?? '—')}
             {done && loggedSubSets ? (
               <Text style={styles.subSets}>+{loggedSubSets}</Text>
             ) : null}
@@ -145,10 +157,12 @@ export const SetRow = memo(function SetRow({
         </View>
 
         <Pressable
-          onPress={hasTarget ? onToggle : onReport}
+          onPress={hasTarget && !skipped ? onToggle : onReport}
           accessibilityRole="checkbox"
           accessibilityLabel={
-            hasTarget
+            skipped
+              ? `Set ${index + 1} no se hizo: ${skipReason}`
+              : hasTarget
               ? done
                 ? `Desmarcar set ${index + 1}`
                 : `Marcar set ${index + 1} como hecho`
@@ -158,20 +172,26 @@ export const SetRow = memo(function SetRow({
           hitSlop={8}
           style={({ pressed }) => [
             styles.check,
-            done ? styles.checkDone : isNext ? styles.checkNext : styles.checkPending,
+            skipped
+              ? styles.checkSkipped
+              : done
+                ? styles.checkDone
+                : isNext
+                  ? styles.checkNext
+                  : styles.checkPending,
             pressed && styles.pressed,
           ]}
         >
           <Ionicons
-            name={done ? 'checkmark' : 'ellipse-outline'}
-            size={done ? 19 : 15}
-            color={done ? color.onDone : color.textFaint}
+            name={skipped ? 'close' : done ? 'checkmark' : 'ellipse-outline'}
+            size={skipped ? 22 : done ? 19 : 15}
+            color={skipped ? color.accent : done ? color.onDone : color.textFaint}
           />
         </Pressable>
       </View>
 
       {note ? (
-        <Text style={styles.why} numberOfLines={2}>
+        <Text style={[styles.why, skipped && styles.whySkipped]} numberOfLines={2}>
           {note}
         </Text>
       ) : null}
@@ -228,6 +248,7 @@ const styles = StyleSheet.create({
   checkDone: { backgroundColor: color.done, borderColor: color.done },
   checkPending: { backgroundColor: 'transparent', borderColor: color.border },
   checkNext: { backgroundColor: 'transparent', borderColor: color.accent },
+  checkSkipped: { backgroundColor: color.rowHighlight, borderColor: color.accent },
   pressed: { opacity: 0.6 },
   why: {
     color: color.textMuted,
@@ -235,4 +256,5 @@ const styles = StyleSheet.create({
     marginLeft: SET_COLUMNS.menu,
     paddingBottom: space.sm,
   },
+  whySkipped: { color: color.accent },
 });

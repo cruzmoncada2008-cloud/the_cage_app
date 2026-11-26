@@ -382,6 +382,8 @@ class PlannedSetOut(ApiModel):
     backoff: bool = False
     #: Las partes despues de la primera en un set con tecnica: "4+3".
     logged_sub_sets: str | None = None
+    #: Motivo si el set no se hizo.
+    skip_reason: str | None = None
 
 
 class SessionExerciseOut(ApiModel):
@@ -476,6 +478,18 @@ class SetLogIn(ApiModel):
     sub_sets: str | None = Field(default=None, max_length=32)
     done: bool = False
     logged_at: datetime | None = None
+    #: El set no se hizo, y por que. Obligatorio no vacio; incompatible con `done`.
+    skip_reason: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _saltado_no_hecho(self) -> SetLogIn:
+        if self.skip_reason is not None:
+            self.skip_reason = self.skip_reason.strip()
+            if not self.skip_reason:
+                raise ValueError("El motivo no puede ir vacio")
+            if self.done:
+                raise ValueError("Un set no puede estar hecho y saltado a la vez")
+        return self
 
 
 class SetLogBatch(ApiModel):

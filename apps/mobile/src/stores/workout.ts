@@ -47,6 +47,8 @@ interface LocalMark {
   rpe: string | null;
   /** Las partes tras la primera en un set con técnica: "4+3". */
   subSets: string | null;
+  /** El set no se hizo, y por qué. */
+  skipReason: string | null;
 }
 
 interface WorkoutState {
@@ -84,6 +86,8 @@ interface WorkoutState {
       subSets?: string | null;
     },
   ) => Promise<void>;
+  /** Marca esos sets como no hechos, con su motivo. Motivo null los devuelve a pendientes. */
+  skipSets: (sessionExerciseId: string, indexes: number[], reason: string | null) => Promise<void>;
   saveFeedback: (sessionExerciseId: string, feedback: Feedback) => Promise<void>;
   complete: () => Promise<void>;
 }
@@ -164,6 +168,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       reps: current?.reps ?? String(targetReps),
       rpe: current?.rpe ?? null,
       subSets: current?.subSets ?? null,
+      skipReason: null,
     };
 
     set({ marks: { ...get().marks, [id]: mark } });
@@ -181,11 +186,27 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       reps: patch.reps,
       rpe: patch.rpe,
       subSets: patch.subSets ?? null,
+      skipReason: null,
     };
     void current;
 
     set({ marks: { ...get().marks, [id]: mark } });
     await persist(sessionExerciseId, index, mark);
+  },
+
+  skipSets: async (sessionExerciseId, indexes, reason) => {
+    const mark: LocalMark = {
+      done: false,
+      weightKg: null,
+      reps: null,
+      rpe: null,
+      subSets: null,
+      skipReason: reason,
+    };
+    const marks = { ...get().marks };
+    for (const i of indexes) marks[key(sessionExerciseId, i)] = mark;
+    set({ marks });
+    for (const i of indexes) await persist(sessionExerciseId, i, mark);
   },
 
   saveFeedback: async (sessionExerciseId, feedback) => {
@@ -236,6 +257,7 @@ async function persist(
     subSets: mark.subSets,
     done: mark.done,
     loggedAt: new Date().toISOString(),
+    skipReason: mark.skipReason,
   };
 
   await enqueueSets(session.id, [payload]);
@@ -269,12 +291,14 @@ export function resolveSet(
     loggedWeightKg: number | null;
     loggedReps: string | null;
     loggedSubSets: string | null;
+    skipReason: string | null;
   },
 ): {
   done: boolean;
   loggedWeightKg: number | null;
   loggedReps: string | null;
   loggedSubSets: string | null;
+  skipReason: string | null;
 } {
   const mark = marks[key(sessionExerciseId, index)];
   if (mark === undefined) return fromServer;
@@ -283,5 +307,6 @@ export function resolveSet(
     loggedWeightKg: mark.weightKg,
     loggedReps: mark.reps,
     loggedSubSets: mark.subSets,
+    skipReason: mark.skipReason,
   };
 }

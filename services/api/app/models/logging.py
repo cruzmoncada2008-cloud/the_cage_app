@@ -177,6 +177,10 @@ class SetLog(Base, TimestampMixin):
 
     done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
+    #: Por que NO se hizo. Un set saltado va con `done` en false, asi que el
+    #: motor y el volumen lo ignoran solos; esto solo cuenta el motivo.
+    skip_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
     #: Cuando lo marco el atleta EN SU TELEFONO, que puede ser horas antes de
     #: que llegue al servidor. No lo confundas con created_at.
     logged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
