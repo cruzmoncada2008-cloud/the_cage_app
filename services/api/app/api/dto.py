@@ -384,6 +384,8 @@ class PlannedSetOut(ApiModel):
     logged_sub_sets: str | None = None
     #: Motivo si el set no se hizo.
     skip_reason: str | None = None
+    #: Cuando lo marco el atleta: con esto se estima cuanto duro la sesion.
+    logged_at: datetime | None = None
 
 
 class SessionExerciseOut(ApiModel):

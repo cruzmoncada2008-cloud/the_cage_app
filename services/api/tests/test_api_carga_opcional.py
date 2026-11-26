@@ -371,6 +371,7 @@ async def test_un_set_saltado_guarda_el_motivo_y_no_cuenta_como_hecho(
     first = got.json()["exercises"][0]["sets"][0]
     assert first["skipReason"] == "Dolor de hombro"
     assert first["done"] is False
+    assert first["loggedAt"] is not None
 
 
 @pytest.mark.asyncio

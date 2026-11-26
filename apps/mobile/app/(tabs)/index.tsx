@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -45,6 +46,7 @@ import { muscleLabel } from '@/lib/muscles';
 import { repsLabel } from '@/lib/prescription';
 import { joinParts, techniqueOf } from '@/lib/technique';
 import { warmupSets } from '@/lib/warmup';
+import { type SessionSummary, formatMinutes, sessionSummary } from '@/lib/summary';
 import { useApp } from '@/stores/app';
 import { useSession } from '@/stores/session';
 import { useSync } from '@/stores/sync';
@@ -127,6 +129,7 @@ export default function WorkoutScreen() {
           loggedReps: s.loggedReps,
           loggedSubSets: s.loggedSubSets ?? null,
           skipReason: s.skipReason ?? null,
+          loggedAt: s.loggedAt ?? null,
         }),
       })),
     }));
@@ -567,6 +570,12 @@ export default function WorkoutScreen() {
               name: muscleLabel(muscle),
               feedback: groupFeedback(muscle),
             }))}
+            summary={() =>
+              sessionSummary(
+                resolved.map((r) => ({ muscle: r.exercise.muscle, sets: r.sets })),
+                session.startedAt,
+              )
+            }
           />
         ) : null}
       </ScrollView>
@@ -615,10 +624,19 @@ export default function WorkoutScreen() {
  * Lista los músculos con su feedback. El que falta se da en su tarjeta, arriba
  * en la lista, y sin él el motor no ajusta ese músculo la semana que viene.
  */
-function SessionDone({ items }: { items: { id: string; name: string; feedback: boolean }[] }) {
+function SessionDone({
+  items,
+  summary,
+}: {
+  items: { id: string; name: string; feedback: boolean }[];
+  /** Se calcula al pulsar Terminar: con los últimos sets ya marcados. */
+  summary: () => SessionSummary;
+}) {
   const complete = useWorkout((s) => s.complete);
   const load = useWorkout((s) => s.load);
+  const unit = useSession((s) => s.unit);
   const [closing, setClosing] = useState(false);
+  const [shown, setShown] = useState<SessionSummary | null>(null);
   const missing = items.some((i) => !i.feedback);
 
   return (
@@ -643,7 +661,10 @@ function SessionDone({ items }: { items: { id: string; name: string; feedback: b
       <Pressable
         onPress={() => {
           setClosing(true);
-          void complete().then(() => load());
+          setShown(summary());
+          // La recarga espera a que cierre el resumen: recargar ya desmontaría
+          // esta pantalla (y el resumen con ella) para enseñar el día siguiente.
+          void complete();
         }}
         disabled={closing}
         accessibilityRole="button"
@@ -655,6 +676,50 @@ function SessionDone({ items }: { items: { id: string; name: string; feedback: b
       >
         <Text style={styles.finishText}>Terminar entreno</Text>
       </Pressable>
+
+      <Modal visible={shown !== null} transparent animationType="fade" onRequestClose={() => void load()}>
+        <View style={styles.sumBackdrop}>
+          <View style={styles.sumCard}>
+            <Text style={styles.sumTitle}>Resumen del entreno</Text>
+
+            <View style={styles.sumStats}>
+              <View style={styles.sumStat}>
+                <Text style={styles.sumValue}>{formatLoad(shown?.tonnageKg ?? 0, unit)}</Text>
+                <Text style={styles.sumLabel}>tonelaje total</Text>
+              </View>
+              <View style={styles.sumStat}>
+                <Text style={styles.sumValue}>
+                  {shown?.minutes == null ? '—' : formatMinutes(shown.minutes)}
+                </Text>
+                <Text style={styles.sumLabel}>duración estimada</Text>
+              </View>
+            </View>
+
+            <Text style={styles.sumSection}>Series por músculo</Text>
+            {shown !== null && shown.muscles.length > 0 ? (
+              shown.muscles.map((m) => (
+                <View key={m.muscle} style={styles.sumRow}>
+                  <Text style={styles.sumMuscle}>{muscleLabel(m.muscle)}</Text>
+                  <Text style={styles.sumSets}>
+                    {m.sets} {m.sets === 1 ? 'serie' : 'series'}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Text style={styles.sumNote}>Hoy solo hubo básicos.</Text>
+            )}
+            <Text style={styles.sumNote}>Los básicos no cuentan como series de ningún músculo.</Text>
+
+            <Pressable
+              onPress={() => void load()}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.sumClose, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={styles.sumCloseText}>Listo</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -746,6 +811,46 @@ const styles = StyleSheet.create({
     marginTop: space.sm,
   },
   finishText: { ...condensed, color: color.onBone, fontSize: 22, letterSpacing: 0.5 },
+
+  sumBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(10,10,10,0.72)',
+    justifyContent: 'center',
+    padding: space.lg,
+  },
+  sumCard: {
+    backgroundColor: color.bgRaised,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: color.border,
+    padding: space.lg,
+    gap: space.sm,
+  },
+  sumTitle: { color: color.text, fontSize: 20, fontWeight: '700' },
+  sumStats: { flexDirection: 'row', gap: space.md, marginVertical: space.sm },
+  sumStat: { flex: 1, gap: 2 },
+  sumValue: { ...condensed, color: color.accent, fontSize: 30, fontVariant: ['tabular-nums'] },
+  sumLabel: { color: color.textMuted, fontSize: 12 },
+  sumSection: { color: color.text, fontSize: 14, fontWeight: '600', marginTop: space.xs },
+  sumRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: color.border,
+  },
+  sumMuscle: { color: color.text, fontSize: 14 },
+  sumSets: { color: color.textMuted, fontSize: 14, fontVariant: ['tabular-nums'] },
+  sumNote: { color: color.textFaint, fontSize: 12, lineHeight: 17 },
+  sumClose: {
+    backgroundColor: color.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    borderRadius: radius.chip,
+    marginTop: space.sm,
+  },
+  sumCloseText: { color: color.onAccent, fontSize: 15, fontWeight: '600' },
 
   action: {
     backgroundColor: color.accent,

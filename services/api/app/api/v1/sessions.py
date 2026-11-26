@@ -467,7 +467,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
         # El plan sale de la fila, NO se vuelve a pedir al motor.
         plan = _frozen_plan(se, exercise)
         planned = sets_for(exercise, plan, _top_logs(se))
-        skipped = {log.idx: log.skip_reason for log in se.set_logs}
+        logs = {log.idx: log for log in se.set_logs}
 
         out.append(
             SessionExerciseOut(
@@ -501,7 +501,8 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
                         logged_rpe=s.logged_rpe,
                         done=s.done,
                         logged_sub_sets=s.logged_sub_sets,
-                        skip_reason=skipped.get(s.index),
+                        skip_reason=logs[s.index].skip_reason if s.index in logs else None,
+                        logged_at=logs[s.index].logged_at if s.index in logs else None,
                     )
                     for s in planned
                 ]
@@ -556,6 +557,7 @@ def _backoff_out(se: SessionExercise) -> list[PlannedSetOut]:
                 logged_sub_sets=log.sub_sets if log is not None else None,
                 done=bool(log.done) if log is not None else False,
                 skip_reason=log.skip_reason if log is not None else None,
+                logged_at=log.logged_at if log is not None else None,
                 backoff=True,
             )
         )
@@ -582,6 +584,7 @@ def _blank_sets(se: SessionExercise) -> list[PlannedSetOut]:
                 logged_sub_sets=log.sub_sets if log is not None else None,
                 done=bool(log.done) if log is not None else False,
                 skip_reason=log.skip_reason if log is not None else None,
+                logged_at=log.logged_at if log is not None else None,
             )
         )
     return out

@@ -49,6 +49,8 @@ interface LocalMark {
   subSets: string | null;
   /** El set no se hizo, y por qué. */
   skipReason: string | null;
+  /** ISO 8601: cuándo se marcó. */
+  loggedAt: string | null;
 }
 
 interface WorkoutState {
@@ -169,6 +171,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       rpe: current?.rpe ?? null,
       subSets: current?.subSets ?? null,
       skipReason: null,
+      loggedAt: new Date().toISOString(),
     };
 
     set({ marks: { ...get().marks, [id]: mark } });
@@ -187,6 +190,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       rpe: patch.rpe,
       subSets: patch.subSets ?? null,
       skipReason: null,
+      loggedAt: new Date().toISOString(),
     };
     void current;
 
@@ -202,6 +206,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       rpe: null,
       subSets: null,
       skipReason: reason,
+      loggedAt: new Date().toISOString(),
     };
     const marks = { ...get().marks };
     for (const i of indexes) marks[key(sessionExerciseId, i)] = mark;
@@ -256,7 +261,7 @@ async function persist(
     rpe: mark.rpe,
     subSets: mark.subSets,
     done: mark.done,
-    loggedAt: new Date().toISOString(),
+    loggedAt: mark.loggedAt,
     skipReason: mark.skipReason,
   };
 
@@ -292,6 +297,7 @@ export function resolveSet(
     loggedReps: string | null;
     loggedSubSets: string | null;
     skipReason: string | null;
+    loggedAt: string | null;
   },
 ): {
   done: boolean;
@@ -299,6 +305,7 @@ export function resolveSet(
   loggedReps: string | null;
   loggedSubSets: string | null;
   skipReason: string | null;
+  loggedAt: string | null;
 } {
   const mark = marks[key(sessionExerciseId, index)];
   if (mark === undefined) return fromServer;
@@ -308,5 +315,6 @@ export function resolveSet(
     loggedReps: mark.reps,
     loggedSubSets: mark.subSets,
     skipReason: mark.skipReason,
+    loggedAt: mark.loggedAt,
   };
 }

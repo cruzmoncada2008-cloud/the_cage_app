@@ -220,6 +220,8 @@ export interface PlannedSetOut {
   loggedSubSets?: string | null;
   /** Por qué no se hizo. Un set saltado va con `done` en false. */
   skipReason?: string | null;
+  /** ISO 8601: cuándo lo marcó el atleta. */
+  loggedAt?: string | null;
 }
 
 export interface SessionExerciseOut {
