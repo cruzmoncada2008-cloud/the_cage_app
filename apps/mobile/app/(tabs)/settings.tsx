@@ -4,9 +4,10 @@
  * base local.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +24,7 @@ import { useAuth } from '@/stores/auth';
 import { Aggressiveness, POLICY_VERSION } from '@cage/engine';
 import { Screen } from '@/components/Screen';
 import { Chip } from '@/components/Chip';
+import { Toggle } from '@/components/Toggle';
 import { RecordsPanel } from '@/features/records/RecordsPanel';
 import { useSession } from '@/stores/session';
 import { THEME_KEY, type ThemePref, color, radius, space, themePref } from '@/theme/tokens';
@@ -65,6 +67,8 @@ export default function SettingsScreen() {
   const setAggressiveness = useSession((s) => s.setAggressiveness);
   const restSeconds = useSession((s) => s.restSeconds);
   const setRestSeconds = useSession((s) => s.setRestSeconds);
+  const restTimer = useSession((s) => s.restTimer);
+  const setRestTimer = useSession((s) => s.setRestTimer);
   const clearSession = useSession((s) => s.clearSession);
   const logout = useApp((s) => s.logout);
   const signOut = useAuth((s) => s.signOut);
@@ -154,22 +158,33 @@ export default function SettingsScreen() {
 
         {isAthlete ? (
           <View style={styles.group}>
-            <Text style={styles.groupTitle}>Descanso entre series</Text>
-            <Text style={styles.groupHelp}>
-              {restSeconds === null
-                ? 'Usas el descanso que trae cada ejercicio en tu plan.'
-                : `Descansas ${formatRest(restSeconds)} entre todas las series, sea cual sea el ejercicio.`}
-            </Text>
-            <View style={styles.options}>
-              {RESTS.map((r) => (
-                <Chip
-                  key={String(r)}
-                  label={r === null ? 'Lo del plan' : formatRest(r)}
-                  active={restSeconds === r}
-                  onPress={() => void setRestSeconds(r)}
-                />
-              ))}
+            <View style={styles.titleRow}>
+              <Text style={[styles.groupTitle, styles.titleGrow]}>Descanso entre series</Text>
+              <Toggle
+                value={restTimer}
+                onChange={(on) => void setRestTimer(on)}
+                label="Cronómetro de descanso entre series"
+              />
             </View>
+            <Text style={styles.groupHelp}>
+              {!restTimer
+                ? 'Sin cronómetro: al marcar un set pasas directo al siguiente.'
+                : restSeconds === null
+                  ? 'Al marcar un set salta el cronómetro con el descanso que trae cada ejercicio en tu plan.'
+                  : `Al marcar un set salta el cronómetro: ${formatRest(restSeconds)} entre todas las series, sea cual sea el ejercicio.`}
+            </Text>
+            <Reveal open={restTimer}>
+              <View style={styles.options}>
+                {RESTS.map((r) => (
+                  <Chip
+                    key={String(r)}
+                    label={r === null ? 'Lo del plan' : formatRest(r)}
+                    active={restSeconds === r}
+                    onPress={() => void setRestSeconds(r)}
+                  />
+                ))}
+              </View>
+            </Reveal>
           </View>
         ) : null}
 
@@ -254,6 +269,51 @@ export default function SettingsScreen() {
 }
 
 /**
+ * Despliega o recoge su contenido: la altura se abre con un muelle y el
+ * contenido baja y aparece un poco por detrás, como una cortina.
+ */
+function Reveal({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const anim = useRef(new Animated.Value(open ? 1 : 0)).current;
+  const [height, setHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    Animated.spring(anim, {
+      toValue: open ? 1 : 0,
+      friction: 9,
+      tension: 70,
+      useNativeDriver: false,
+    }).start();
+  }, [open, anim]);
+
+  return (
+    <Animated.View
+      pointerEvents={open ? 'auto' : 'none'}
+      style={{
+        overflow: 'hidden',
+        // Hasta medir el contenido se deja a su altura natural.
+        height:
+          height === null
+            ? undefined
+            : anim.interpolate({ inputRange: [0, 1], outputRange: [0, height], extrapolate: 'clamp' }),
+        opacity: anim.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.2, 1], extrapolate: 'clamp' }),
+      }}
+    >
+      <Animated.View
+        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+        style={{
+          transform: [
+            { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) },
+            { scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1], extrapolate: 'clamp' }) },
+          ],
+        }}
+      >
+        {children}
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+/**
  * Qué versión está corriendo este teléfono.
  *
  * Sustituye al texto de "Fase 1 / la sincronización llega en la Fase 3" que
@@ -322,6 +382,8 @@ const styles = StyleSheet.create({
   list: { padding: space.lg, paddingTop: 0, gap: space.xl, paddingBottom: space.xxl },
   group: { gap: space.sm },
   groupTitle: { color: color.text, fontSize: 15, fontWeight: '600' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  titleGrow: { flex: 1 },
   groupHelp: { color: color.textMuted, fontSize: 12, lineHeight: 18 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: 2 },
   danger: {

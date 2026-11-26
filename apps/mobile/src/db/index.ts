@@ -256,6 +256,11 @@ export async function readRestSeconds(): Promise<number | null> {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** El cronómetro de descanso salta al marcar un set. Encendido salvo que se apague. */
+export async function readRestTimerOn(): Promise<boolean> {
+  return (await readSetting('rest_timer')) !== 'off';
+}
+
 export async function readAggressiveness(): Promise<Aggressiveness> {
   const raw = await readSetting('aggressiveness');
   return raw === 'Baja' || raw === 'Alta' ? raw : 'Media';

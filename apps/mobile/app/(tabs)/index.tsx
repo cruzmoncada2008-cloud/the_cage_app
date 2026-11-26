@@ -79,6 +79,8 @@ export default function WorkoutScreen() {
   const unit = useSession((s) => s.unit);
   // El descanso que eligió el atleta en Ajustes gana al del plan.
   const restOverride = useSession((s) => s.restSeconds);
+  // Con el cronómetro apagado en Ajustes, marcar un set no lo lanza.
+  const restTimer = useSession((s) => s.restTimer);
   const pending = useSync((s) => s.pending);
 
   const [rest, setRest] = useState<{ seconds: number; key: string } | null>(null);
@@ -168,9 +170,9 @@ export default function WorkoutScreen() {
       (index: number, targetWeightKg: number, targetReps: number) => {
         void toggleSet(exerciseId, index, targetWeightKg, targetReps);
         Vibration.vibrate(TAP_MS);
-        setRest({ seconds: restSeconds, key: `${exerciseId}:${index}` });
+        if (restTimer) setRest({ seconds: restSeconds, key: `${exerciseId}:${index}` });
       },
-    [toggleSet],
+    [toggleSet, restTimer],
   );
 
   // La lista sigue al ejercicio en curso: al terminar uno, el siguiente sube
@@ -529,10 +531,12 @@ export default function WorkoutScreen() {
                   });
                   setTechniqueFor(null);
                   Vibration.vibrate(TAP_MS);
-                  setRest({
-                    seconds: restOverride ?? exercise.restSeconds,
-                    key: `${exercise.id}:${last.index}`,
-                  });
+                  if (restTimer) {
+                    setRest({
+                      seconds: restOverride ?? exercise.restSeconds,
+                      key: `${exercise.id}:${last.index}`,
+                    });
+                  }
                 }}
                 onHistory={() =>
                   setHistoryFor({

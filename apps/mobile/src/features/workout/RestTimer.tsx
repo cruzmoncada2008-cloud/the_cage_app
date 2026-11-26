@@ -70,6 +70,7 @@ interface Props {
 export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
   const [left, setLeft] = useState(seconds);
   const progress = useRef(new Animated.Value(1)).current;
+  const enter = useRef(new Animated.Value(0)).current;
   const endsAt = useRef(0);
   const alarm = useRef<Promise<string | null> | null>(null);
 
@@ -95,6 +96,8 @@ export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
 
     setLeft(seconds);
     progress.setValue(1);
+    enter.setValue(0);
+    Animated.spring(enter, { toValue: 1, friction: 7, tension: 80, useNativeDriver: true }).start();
     Animated.timing(progress, {
       toValue: 0,
       duration: seconds * 1000,
@@ -126,7 +129,7 @@ export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
         ?.then((n) => (n ? Notifications.cancelScheduledNotificationAsync(n) : undefined))
         .catch(() => {});
     };
-  }, [runKey, seconds, progress]);
+  }, [runKey, seconds, progress, enter]);
 
   if (runKey == null) return null;
 
@@ -134,6 +137,18 @@ export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
 
   return (
     <View style={styles.block}>
+      <Animated.View
+        style={[
+          styles.inner,
+          {
+            opacity: enter,
+            transform: [
+              { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-18, 0] }) },
+              { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+            ],
+          },
+        ]}
+      >
       <View style={styles.head}>
         <Text style={styles.time}>{formatRest(Math.max(0, left))}</Text>
         <Text style={styles.label}>{done ? 'Descanso completo' : 'Descanso'}</Text>
@@ -173,6 +188,7 @@ export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
       >
         <Text style={styles.skipText}>{done ? 'Siguiente set' : 'Saltar descanso'}</Text>
       </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -182,8 +198,8 @@ const styles = StyleSheet.create({
     backgroundColor: color.slam,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    gap: 6,
   },
+  inner: { gap: 6 },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
   label: { color: color.bone, opacity: 0.8, fontSize: 14 },
   time: {
