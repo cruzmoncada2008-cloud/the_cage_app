@@ -12,7 +12,8 @@
  */
 
 import { type ReactNode, memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { usePop } from '@/lib/motion';
 import { Ionicons } from '@expo/vector-icons';
 
 import type { SessionExerciseOut } from '@/api/types';
@@ -84,6 +85,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
 }: Props) {
   const doneCount = sets.filter((s) => s.done || s.skipReason !== null).length;
   const allDone = doneCount === sets.length && sets.length > 0;
+  const badgePop = usePop(allDone, 1.3);
 
   const equipment = exercise.equipment ?? exercise.exercise?.equipment;
   const meta = [
@@ -131,11 +133,13 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
           >
             <Ionicons name="time-outline" size={21} color={palette.n400} />
           </Pressable>
-          <View style={[styles.badge, allDone && styles.badgeDone]}>
+          <Animated.View
+            style={[styles.badge, allDone && styles.badgeDone, { transform: [{ scale: badgePop }] }]}
+          >
             <Text style={[styles.badgeText, allDone && styles.badgeTextDone]}>
               {doneCount}/{sets.length}
             </Text>
-          </View>
+          </Animated.View>
         </View>
 
         {/* La nota del coach va primero y en caja: es una instrucción, y se

@@ -11,7 +11,17 @@
  */
 
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { usePop, usePressScale, useShake } from '@/lib/motion';
 import { Ionicons } from '@expo/vector-icons';
 import { color, palette, radius, space } from '@/theme/tokens';
 import { Unit, formatNumber, parseWeightInput } from '@/lib/units';
@@ -54,6 +64,9 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState('');
   const [whole, setWhole] = useState(false);
+  const repsPop = usePop(reps, 1.25);
+  const [shakeX, shake] = useShake();
+  const press = usePressScale(0.95);
 
   useEffect(() => {
     if (!target) return;
@@ -71,6 +84,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
     const r = reason.trim();
     if (!r) {
       setError(true);
+      shake();
       return;
     }
     onSkip(r, whole);
@@ -81,6 +95,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
     const kg = parseWeightInput(weightText, unit);
     if (kg == null || reps < 1) {
       setError(true);
+      shake();
       return;
     }
     onSave(kg, reps);
@@ -124,6 +139,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
                 </View>
 
                 <Text style={styles.fieldLabel}>Motivo</Text>
+                <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
                 <TextInput
                   value={reason}
                   onChangeText={(t) => {
@@ -137,6 +153,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
                   accessibilityLabel="Motivo por el que no se hizo"
                   style={[styles.input, styles.reason, error && styles.inputError]}
                 />
+                </Animated.View>
                 {error ? <Text style={styles.error}>El motivo es obligatorio.</Text> : null}
 
                 <View style={styles.scope}>
@@ -175,13 +192,17 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
                     {target?.skipReason != null ? 'Quitar la X' : 'Volver'}
                   </Text>
                 </Pressable>
-                <Pressable
-                  onPress={saveSkip}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-                >
-                  <Text style={styles.primaryText}>Guardar</Text>
-                </Pressable>
+                <Animated.View style={[styles.grow, { transform: [{ scale: press.scale }] }]}>
+                  <Pressable
+                    onPress={saveSkip}
+                    onPressIn={press.onPressIn}
+                    onPressOut={press.onPressOut}
+                    accessibilityRole="button"
+                    style={styles.primary}
+                  >
+                    <Text style={styles.primaryText}>Guardar</Text>
+                  </Pressable>
+                </Animated.View>
               </View>
             </>
           ) : (
@@ -213,7 +234,9 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
               >
                 <Text style={styles.stepText}>−</Text>
               </Pressable>
-              <Text style={styles.reps}>{reps}</Text>
+              <Animated.Text style={[styles.reps, { transform: [{ scale: repsPop }] }]}>
+                {reps}
+              </Animated.Text>
               <Pressable
                 onPress={() => setReps((r) => Math.min(100, r + 1))}
                 accessibilityRole="button"
@@ -225,6 +248,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
             </View>
 
             <Text style={styles.fieldLabel}>Peso que usaste ({unit})</Text>
+            <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
             <TextInput
               value={weightText}
               onChangeText={(t) => {
@@ -237,6 +261,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
               accessibilityLabel={`Peso usado en ${unit}`}
               style={[styles.input, error && styles.inputError]}
             />
+            </Animated.View>
             {error ? (
               <Text style={styles.error}>
                 Escribe un peso válido y al menos una repetición.
@@ -266,13 +291,17 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
                 {target?.targetWeightKg === null ? 'Cancelar' : 'Lo hice tal cual'}
               </Text>
             </Pressable>
-            <Pressable
-              onPress={save}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-            >
-              <Text style={styles.primaryText}>Guardar</Text>
-            </Pressable>
+            <Animated.View style={[styles.grow, { transform: [{ scale: press.scale }] }]}>
+              <Pressable
+                onPress={save}
+                onPressIn={press.onPressIn}
+                onPressOut={press.onPressOut}
+                accessibilityRole="button"
+                style={styles.primary}
+              >
+                <Text style={styles.primaryText}>Guardar</Text>
+              </Pressable>
+            </Animated.View>
           </View>
           </>
           )}
@@ -369,8 +398,8 @@ const styles = StyleSheet.create({
     borderColor: color.border,
   },
   secondaryText: { color: color.textMuted, fontSize: 14, fontWeight: '500' },
+  grow: { flex: 1 },
   primary: {
-    flex: 1,
     paddingVertical: space.md,
     borderRadius: radius.chip,
     backgroundColor: color.accent,

@@ -6,7 +6,8 @@
  * ya hecho o dar feedback.
  */
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEnter, usePressScale } from '@/lib/motion';
 import { LoadedBar } from './LoadedBar';
 import { type Unit, formatNumber } from '@/lib/units';
 import type { WarmupSet } from '@/lib/warmup';
@@ -57,10 +58,17 @@ export function FocusSet({
 }: Props) {
   const hasTarget = targetWeightKg !== null && targetReps !== null;
   const warm = warmup !== undefined ? warmup.sets[warmup.done] : undefined;
+  // El set que toca entra desde la derecha cada vez que cambia: se nota que
+  // avanzaste sin tener que leer el número.
+  const enter = useEnter(
+    warm !== undefined ? `${exerciseName}:w${warmup?.done}` : `${exerciseName}:${setNumber}`,
+  );
+  const press = usePressScale();
 
   if (warmup !== undefined && warm !== undefined) {
     return (
       <View style={styles.block}>
+        <Animated.View style={[styles.inner, enter]}>
         <View style={styles.head}>
           <Text style={styles.name} numberOfLines={1}>
             {exerciseName}
@@ -105,13 +113,17 @@ export function FocusSet({
         {unit === 'kg' ? <LoadedBar kg={warm.kg} /> : null}
 
         <View style={styles.actions}>
-          <Pressable
-            onPress={() => warmup.onChange(warmup.done + 1)}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.done, pressed && styles.pressed]}
-          >
-            <Text style={styles.doneText}>Calentamiento hecho</Text>
-          </Pressable>
+          <Animated.View style={[styles.grow, { transform: [{ scale: press.scale }] }]}>
+            <Pressable
+              onPress={() => warmup.onChange(warmup.done + 1)}
+              onPressIn={press.onPressIn}
+              onPressOut={press.onPressOut}
+              accessibilityRole="button"
+              style={styles.done}
+            >
+              <Text style={styles.doneText}>Calentamiento hecho</Text>
+            </Pressable>
+          </Animated.View>
           <Pressable
             onPress={() => warmup.onChange(warmup.sets.length)}
             accessibilityRole="button"
@@ -121,12 +133,14 @@ export function FocusSet({
             <Text style={styles.cantText}>Saltar</Text>
           </Pressable>
         </View>
+        </Animated.View>
       </View>
     );
   }
 
   return (
     <View style={styles.block}>
+      <Animated.View style={[styles.inner, enter]}>
       <View style={styles.head}>
         <Text style={styles.name} numberOfLines={1}>
           {exerciseName}
@@ -167,16 +181,20 @@ export function FocusSet({
       ) : null}
 
       <View style={styles.actions}>
-        <Pressable
-          onPress={hasTarget ? onDone : onReport}
-          accessibilityRole="button"
-          accessibilityLabel={
-            hasTarget ? `Marcar set ${setNumber} como hecho` : `Registrar el set ${setNumber}`
-          }
-          style={({ pressed }) => [styles.done, pressed && styles.pressed]}
-        >
-          <Text style={styles.doneText}>{hasTarget ? 'Hecho' : 'Registrar set'}</Text>
-        </Pressable>
+        <Animated.View style={[styles.grow, { transform: [{ scale: press.scale }] }]}>
+          <Pressable
+            onPress={hasTarget ? onDone : onReport}
+            onPressIn={press.onPressIn}
+            onPressOut={press.onPressOut}
+            accessibilityRole="button"
+            accessibilityLabel={
+              hasTarget ? `Marcar set ${setNumber} como hecho` : `Registrar el set ${setNumber}`
+            }
+            style={styles.done}
+          >
+            <Text style={styles.doneText}>{hasTarget ? 'Hecho' : 'Registrar set'}</Text>
+          </Pressable>
+        </Animated.View>
 
         {hasTarget ? (
           <Pressable
@@ -197,6 +215,7 @@ export function FocusSet({
           <Text style={styles.cantText}>No se hizo</Text>
         </Pressable>
       </View>
+      </Animated.View>
     </View>
   );
 }
@@ -206,8 +225,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.slam,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    gap: 6,
+    overflow: 'hidden',
   },
+  inner: { gap: 6 },
+  grow: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   name: { flex: 1, color: color.bone, fontSize: 17, fontWeight: '600' },
   setN: { color: color.bone, opacity: 0.8, fontSize: 13 },
@@ -225,7 +246,6 @@ const styles = StyleSheet.create({
   why: { color: color.bone, opacity: 0.85, fontSize: 13.5, lineHeight: 18 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 2 },
   done: {
-    flex: 1,
     backgroundColor: color.bone,
     alignItems: 'center',
     justifyContent: 'center',

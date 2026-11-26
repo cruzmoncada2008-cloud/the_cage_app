@@ -15,7 +15,8 @@
  */
 
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFlash, usePop, usePressScale } from '@/lib/motion';
 import { Ionicons } from '@expo/vector-icons';
 import { color, palette, radius, space } from '@/theme/tokens';
 import { Unit, formatNumber } from '@/lib/units';
@@ -76,6 +77,11 @@ export const SetRow = memo(function SetRow({
   onReport,
 }: Props) {
   const skipped = skipReason != null;
+  // Al registrarse (hecho o no hecho) el check rebota y la fila destella.
+  const state = skipped ? 'skip' : done ? 'done' : null;
+  const pop = usePop(state);
+  const flash = useFlash(state);
+  const press = usePressScale(0.86);
   const hasTarget = targetWeightKg !== null && targetReps !== null;
   const loggedRepsN = loggedReps == null ? null : parseInt(loggedReps, 10);
   const weightChanged =
@@ -102,6 +108,14 @@ export const SetRow = memo(function SetRow({
 
   return (
     <View style={[styles.row, isNext && styles.rowNext]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          styles.flash,
+          { opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, skipped ? 0.22 : 0.16] }) },
+        ]}
+      />
       <View style={styles.cols}>
         <Pressable
           onPress={onReport}
@@ -156,8 +170,11 @@ export const SetRow = memo(function SetRow({
           ) : null}
         </View>
 
+        <Animated.View style={{ transform: [{ scale: Animated.multiply(pop, press.scale) }] }}>
         <Pressable
           onPress={hasTarget && !skipped ? onToggle : onReport}
+          onPressIn={press.onPressIn}
+          onPressOut={press.onPressOut}
           accessibilityRole="checkbox"
           accessibilityLabel={
             skipped
@@ -188,6 +205,7 @@ export const SetRow = memo(function SetRow({
             color={skipped ? color.accent : done ? color.onDone : color.textFaint}
           />
         </Pressable>
+        </Animated.View>
       </View>
 
       {note ? (
@@ -210,6 +228,7 @@ const styles = StyleSheet.create({
     borderTopColor: color.border,
   },
   rowNext: { backgroundColor: color.rowHighlight },
+  flash: { backgroundColor: color.accent },
   cols: { flexDirection: 'row', alignItems: 'center' },
   menu: {
     width: SET_COLUMNS.menu,

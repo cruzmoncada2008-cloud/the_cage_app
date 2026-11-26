@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Modal,
   Pressable,
   RefreshControl,
@@ -47,6 +48,7 @@ import { repsLabel } from '@/lib/prescription';
 import { joinParts, techniqueOf } from '@/lib/technique';
 import { warmupSets } from '@/lib/warmup';
 import { type SessionSummary, formatMinutes, sessionSummary } from '@/lib/summary';
+import { useEnter, usePop, usePressScale } from '@/lib/motion';
 import { useApp } from '@/stores/app';
 import { useSession } from '@/stores/session';
 import { useSync } from '@/stores/sync';
@@ -164,6 +166,8 @@ export default function WorkoutScreen() {
     }
     return { total, done, volumeKg, firstPending };
   }, [resolved]);
+  // El contador de la cabecera rebota con cada set registrado.
+  const progressPop = usePop(summary.done, 1.25);
 
   const onToggle = useCallback(
     (exerciseId: string, restSeconds: number) =>
@@ -348,13 +352,13 @@ export default function WorkoutScreen() {
       }${formatLoad(Math.round(summary.volumeKg), unit)} de volumen`}
       trailing={
         <View style={styles.trailing}>
-          <Text
-            style={styles.progress}
+          <Animated.Text
+            style={[styles.progress, { transform: [{ scale: progressPop }] }]}
             accessibilityLabel={`${summary.done} de ${summary.total} sets`}
           >
             {summary.done}
             <Text style={styles.progressTotal}>/{summary.total}</Text>
-          </Text>
+          </Animated.Text>
           {dayRir != null ? (
             <Text style={styles.rir} accessibilityLabel={`Deja ${dayRir} repeticiones en reserva`}>
               {dayRir} RIR
@@ -642,9 +646,13 @@ function SessionDone({
   const [closing, setClosing] = useState(false);
   const [shown, setShown] = useState<SessionSummary | null>(null);
   const missing = items.some((i) => !i.feedback);
+  // La tarjeta de fin sube al aparecer; el resumen sube un poco más.
+  const enter = useEnter('fin', { y: 28 });
+  const summaryEnter = useEnter(shown === null ? null : 'resumen', { y: 48 });
+  const press = usePressScale();
 
   return (
-    <View style={styles.doneBanner}>
+    <Animated.View style={[styles.doneBanner, enter]}>
       <Text style={styles.doneTitle}>Entreno completo</Text>
       {items.map((i) => (
         <View key={i.id} style={styles.doneRow}>
@@ -662,7 +670,10 @@ function SessionDone({
           su tarjeta, arriba.
         </Text>
       ) : null}
+      <Animated.View style={{ transform: [{ scale: press.scale }] }}>
       <Pressable
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
         onPress={() => {
           setClosing(true);
           setShown(summary());
@@ -680,10 +691,11 @@ function SessionDone({
       >
         <Text style={styles.finishText}>Terminar entreno</Text>
       </Pressable>
+      </Animated.View>
 
       <Modal visible={shown !== null} transparent animationType="fade" onRequestClose={() => void load()}>
         <View style={styles.sumBackdrop}>
-          <View style={styles.sumCard}>
+          <Animated.View style={[styles.sumCard, summaryEnter]}>
             <Text style={styles.sumTitle}>Resumen del entreno</Text>
 
             <View style={styles.sumStats}>
@@ -721,10 +733,10 @@ function SessionDone({
             >
               <Text style={styles.sumCloseText}>Listo</Text>
             </Pressable>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
-    </View>
+    </Animated.View>
   );
 }
 
