@@ -262,6 +262,9 @@ export default function SettingsScreen() {
               </Text>
             ),
           )}
+          <Text style={[styles.aboutLine, styles.copyright]}>
+            © {new Date().getFullYear()} Camilo Francisco. Todos los derechos reservados.
+          </Text>
         </View>
       </ScrollView>
     </Screen>
@@ -404,4 +407,5 @@ const styles = StyleSheet.create({
     borderTopColor: color.border,
   },
   aboutLine: { color: color.textFaint, fontSize: 12, lineHeight: 18 },
+  copyright: { marginTop: space.sm },
 });
