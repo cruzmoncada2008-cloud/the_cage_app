@@ -75,6 +75,8 @@ export default function WorkoutScreen() {
   const saveFeedback = useWorkout((s) => s.saveFeedback);
 
   const unit = useSession((s) => s.unit);
+  // El descanso que eligió el atleta en Ajustes gana al del plan.
+  const restOverride = useSession((s) => s.restSeconds);
   const pending = useSync((s) => s.pending);
 
   const [rest, setRest] = useState<{ seconds: number; key: string } | null>(null);
@@ -422,12 +424,13 @@ export default function WorkoutScreen() {
           }
           onDone={() => {
             const { targetWeightKg, targetReps } = focus.set;
+            const restSeconds = restOverride ?? focus.exercise.restSeconds;
             if (targetWeightKg === null || targetReps === null) return;
             if (focus.technique) {
               setTechniqueFor(focus.exercise.id);
               return;
             }
-            onToggle(focus.exercise.id, focus.exercise.restSeconds)(
+            onToggle(focus.exercise.id, restSeconds)(
               focus.set.index,
               targetWeightKg,
               targetReps,
@@ -478,6 +481,7 @@ export default function WorkoutScreen() {
                 exercise={exercise}
                 sets={sets}
                 unit={unit}
+                restSeconds={restOverride ?? exercise.restSeconds}
                 prelude={
                   firstOfGroup && !feedbackGiven ? (
                     <SorenessAsk
@@ -499,7 +503,7 @@ export default function WorkoutScreen() {
                   if (s === undefined || s.targetWeightKg === null || s.targetReps === null) {
                     return;
                   }
-                  onToggle(exercise.id, exercise.restSeconds)(
+                  onToggle(exercise.id, restOverride ?? exercise.restSeconds)(
                     index,
                     s.targetWeightKg,
                     s.targetReps,
@@ -522,7 +526,10 @@ export default function WorkoutScreen() {
                   });
                   setTechniqueFor(null);
                   Vibration.vibrate(TAP_MS);
-                  setRest({ seconds: exercise.restSeconds, key: `${exercise.id}:${last.index}` });
+                  setRest({
+                    seconds: restOverride ?? exercise.restSeconds,
+                    key: `${exercise.id}:${last.index}`,
+                  });
                 }}
                 onHistory={() =>
                   setHistoryFor({

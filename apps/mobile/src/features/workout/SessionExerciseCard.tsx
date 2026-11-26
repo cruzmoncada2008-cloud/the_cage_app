@@ -41,6 +41,8 @@ interface Props {
   exercise: SessionExerciseOut;
   sets: ResolvedSet[];
   unit: Unit;
+  /** Descanso entre series: el del plan o el que eligió el atleta en Ajustes. */
+  restSeconds: number;
   /** Lo que va antes de la tabla: la pregunta de agujetas al empezar un músculo. */
   prelude?: ReactNode;
   /** Índice del próximo set pendiente en este ejercicio, o null. */
@@ -70,6 +72,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
   exercise,
   sets,
   unit,
+  restSeconds,
   prelude,
   nextPendingIndex,
   onToggle,
@@ -86,7 +89,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
   const meta = [
     equipment,
     exercise.targetRir == null ? null : `${exercise.targetRir} RIR`,
-    `descanso ${formatRest(exercise.restSeconds)}`,
+    `descanso ${formatRest(restSeconds)}`,
   ]
     .filter(Boolean)
     .join(' · ');

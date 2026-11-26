@@ -27,6 +27,7 @@ import { RecordsPanel } from '@/features/records/RecordsPanel';
 import { useSession } from '@/stores/session';
 import { THEME_KEY, type ThemePref, color, radius, space, themePref } from '@/theme/tokens';
 import type { Unit } from '@/lib/units';
+import { formatRest } from '@/lib/prescription';
 
 const UNITS: { value: Unit; label: string }[] = [
   { value: 'kg', label: 'Kilogramos' },
@@ -48,6 +49,9 @@ function chooseTheme(value: ThemePref) {
 
 const AGGRESSIVENESS: Aggressiveness[] = ['Baja', 'Media', 'Alta'];
 
+/** null = el descanso que trae cada ejercicio en el plan. */
+const RESTS: (number | null)[] = [null, 45, 60, 90, 120, 150, 180, 240, 300];
+
 const AGGRESSIVENESS_HELP: Record<Aggressiveness, string> = {
   Baja: 'Sube la carga a la mitad de ritmo. Útil si vienes de una lesión o de un parón.',
   Media: 'Un escalón de carga por cada señal de progresión. El ajuste por defecto.',
@@ -59,6 +63,8 @@ export default function SettingsScreen() {
   const aggressiveness = useSession((s) => s.aggressiveness);
   const setUnit = useSession((s) => s.setUnit);
   const setAggressiveness = useSession((s) => s.setAggressiveness);
+  const restSeconds = useSession((s) => s.restSeconds);
+  const setRestSeconds = useSession((s) => s.setRestSeconds);
   const clearSession = useSession((s) => s.clearSession);
   const logout = useApp((s) => s.logout);
   const signOut = useAuth((s) => s.signOut);
@@ -145,6 +151,27 @@ export default function SettingsScreen() {
             ))}
           </View>
         </View>
+
+        {isAthlete ? (
+          <View style={styles.group}>
+            <Text style={styles.groupTitle}>Descanso entre series</Text>
+            <Text style={styles.groupHelp}>
+              {restSeconds === null
+                ? 'Usas el descanso que trae cada ejercicio en tu plan.'
+                : `Descansas ${formatRest(restSeconds)} entre todas las series, sea cual sea el ejercicio.`}
+            </Text>
+            <View style={styles.options}>
+              {RESTS.map((r) => (
+                <Chip
+                  key={String(r)}
+                  label={r === null ? 'Lo del plan' : formatRest(r)}
+                  active={restSeconds === r}
+                  onPress={() => void setRestSeconds(r)}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {isAthlete ? (
           <View style={styles.group}>

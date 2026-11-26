@@ -1,10 +1,10 @@
 /**
- * Descanso entre series, con el tiempo que pautó el coach.
+ * Descanso entre series: el que pautó el coach, o uno fijo si el atleta lo
+ * eligió en Ajustes.
  *
  * Aparece al marcar un set, en el sitio del set activo, y cuenta hacia atrás
- * a un tamaño que se lee con el móvil en el suelo. El atleta puede saltarlo —el
- * cronómetro informa, no encierra— pero no puede cambiar la duración: eso lo
- * decide el coach en el plan.
+ * a un tamaño que se lee con el móvil en el suelo. El atleta puede saltarlo:
+ * el cronómetro informa, no encierra.
  */
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';

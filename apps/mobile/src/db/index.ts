@@ -250,6 +250,12 @@ export async function readUnit(): Promise<Unit> {
   return (await readSetting('unit')) === 'lb' ? 'lb' : 'kg';
 }
 
+/** Descanso fijo elegido por el atleta, en segundos; null = el del plan. */
+export async function readRestSeconds(): Promise<number | null> {
+  const n = Number.parseInt((await readSetting('rest_seconds')) ?? '', 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export async function readAggressiveness(): Promise<Aggressiveness> {
   const raw = await readSetting('aggressiveness');
   return raw === 'Baja' || raw === 'Alta' ? raw : 'Media';
