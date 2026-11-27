@@ -595,11 +595,25 @@ export default function WorkoutScreen() {
         unit={unit}
         onSave={(weightKg, reps) => {
           if (deviation !== null) {
+            const row = resolved.find((r) => r.exercise.id === deviation.exerciseId);
+            const wasDone = row?.sets.find((x) => x.index === deviation.index)?.done ?? false;
             void reportSet(deviation.exerciseId, deviation.index, {
               weightKg,
               reps: String(reps),
               rpe: null,
             });
+            // Registrar un set desde aquí también es terminarlo: sin peso
+            // pautado es el ÚNICO camino, y sin esto el descanso no arrancaba
+            // nunca. Corregir un set que ya estaba hecho no lo relanza.
+            if (!wasDone && row !== undefined) {
+              Vibration.vibrate(TAP_MS);
+              if (restTimer) {
+                setRest({
+                  seconds: restOverride ?? row.exercise.restSeconds,
+                  key: `${row.exercise.id}:${deviation.index}`,
+                });
+              }
+            }
           }
           setDeviation(null);
         }}

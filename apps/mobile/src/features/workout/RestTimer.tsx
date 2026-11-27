@@ -42,7 +42,7 @@ const channelReady = (async () => {
 })().catch(() => {});
 
 /** Agenda la alarma solo si ya hay permiso: pedirlo es cosa del botón. */
-async function scheduleAlarm(seconds: number) {
+export async function scheduleAlarm(seconds: number) {
   if (seconds <= 0) return null;
   await channelReady;
   const { granted } = await Notifications.getPermissionsAsync();
