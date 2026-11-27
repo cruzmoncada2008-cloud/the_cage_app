@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { type ErrorBoundaryProps, Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   ChangePasswordGate,
@@ -92,6 +93,9 @@ export default function RootLayout() {
   }
 
   return (
+    // Los gestos (deslizar un set) no hacen nada, y sin ningún error, si la
+    // raíz no está envuelta en esto.
+    <GestureHandlerRootView style={styles.root}>
     <SafeAreaProvider>
       <StatusBar style={statusBarStyle} />
 
@@ -108,6 +112,7 @@ export default function RootLayout() {
 
       {entering ? <EnteringOverlay label={entering} onDone={clearEntering} /> : null}
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -162,6 +167,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   loading: { flex: 1, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' },
   error: {
     flex: 1,

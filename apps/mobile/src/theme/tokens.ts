@@ -113,6 +113,8 @@ export const color = {
   accentDim: palette.a700,
   onAccent: palette.a100,
   rowHighlight: scheme === 'light' ? 'rgba(176,42,32,0.07)' : 'rgba(224,74,58,0.08)',
+  /** rowHighlight ya mezclado sobre el fondo: opaco, para lo que se desliza encima de algo. */
+  rowNextSolid: scheme === 'light' ? '#f2e6de' : '#1b0f0e',
   danger: palette.a300,
   /** Fondo del corte a pantalla completa al entrar en un rol. */
   slam: palette.slam,

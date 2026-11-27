@@ -1,117 +1,76 @@
 /**
- * Las animaciones de la app, en un solo sitio.
+ * Movimiento y vibración de la app, en un solo sitio.
  *
- * Todas son de muelle y van en el driver nativo (escala, posición, opacidad):
- * no compiten con la lógica de la sesión por el hilo de JS mientras el atleta
- * marca sets. Si el sistema tiene "reducir movimiento", no se anima nada.
+ * Todo corre en el hilo de UI con Reanimated: el JS de la sesión (sync, SQLite,
+ * re-renders) no puede trabar una animación mientras el atleta marca sets.
+ *
+ * La regla de cuánto animar sale de cuántas veces se ve:
+ * - decenas de veces por sesión (marcar un set, pulsar): casi imperceptible, ≤150 ms;
+ * - de vez en cuando (hojas, el descanso, completar un ejercicio): animación normal;
+ * - una vez por sesión (terminar el entreno): aquí va el lucimiento.
+ * Con "reducir movimiento" en el sistema, las animaciones de entrada y los
+ * springs se apagan solos (ReduceMotion.System es el valor por defecto).
  */
 
-import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Easing, FadeInDown, Keyframe } from 'react-native-reanimated';
 
-let reduceMotion = false;
-AccessibilityInfo.isReduceMotionEnabled()
-  .then((v) => {
-    reduceMotion = v;
-  })
-  .catch(() => {});
-AccessibilityInfo.addEventListener('reduceMotionChanged', (v) => {
-  reduceMotion = v;
-});
+/** Salida fuerte: para todo lo que entra o sale. Nunca `ease-in` en la UI. */
+export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+/** La curva de las hojas de iOS. */
+export const EASE_SHEET = Easing.bezier(0.32, 0.72, 0, 1);
 
-function spring(value: Animated.Value, toValue: number, friction = 6, tension = 140) {
-  return Animated.spring(value, { toValue, friction, tension, useNativeDriver: true });
+/** Momentum: dónde acabaría el dedo si siguiera frenando (forma de Apple). */
+export function project(velocity: number, decelerationRate = 0.998): number {
+  'worklet';
+  return ((velocity / 1000) * decelerationRate) / (1 - decelerationRate);
 }
 
-/**
- * Un "pop" de escala cada vez que `trigger` cambia a un valor no nulo.
- * No salta al montar: lo que ya estaba hecho al abrir la sesión no celebra.
- */
-export function usePop(trigger: unknown, peak = 1.18): Animated.Value {
-  const scale = useRef(new Animated.Value(1)).current;
-  const prev = useRef(trigger);
-
-  useEffect(() => {
-    if (prev.current === trigger) return;
-    prev.current = trigger;
-    if (trigger == null || trigger === false || reduceMotion) return;
-    scale.setValue(0.85);
-    Animated.sequence([
-      Animated.timing(scale, { toValue: peak, duration: 110, useNativeDriver: true }),
-      spring(scale, 1, 4, 160),
-    ]).start();
-  }, [trigger, peak, scale]);
-
-  return scale;
+/** Cuanto más se pasa del borde, menos sigue el elemento al dedo. */
+export function rubberband(overshoot: number, dimension: number, constant = 0.55): number {
+  'worklet';
+  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
 }
 
-/** Un destello que sube y se apaga cuando `trigger` cambia a no nulo (0 → 1 → 0). */
-export function useFlash(trigger: unknown): Animated.Value {
-  const flash = useRef(new Animated.Value(0)).current;
-  const prev = useRef(trigger);
+// ── Entradas (layout animations). Fuera de los componentes: un builder dentro
+// del render se reconstruye en cada render. ───────────────────────────────────
 
-  useEffect(() => {
-    if (prev.current === trigger) return;
-    prev.current = trigger;
-    if (trigger == null || trigger === false || reduceMotion) return;
-    flash.setValue(1);
-    Animated.timing(flash, { toValue: 0, duration: 650, useNativeDriver: true }).start();
-  }, [trigger, flash]);
+/** Un valor que cambia y se confirma (el ✓, la X, las reps): 150 ms. */
+export const SWAP_IN = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.85 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: EASE_OUT },
+}).duration(150);
 
-  return flash;
-}
+/** El set siguiente llega desde donde avanza la sesión: la derecha. */
+export const NEXT_IN = new Keyframe({
+  0: { opacity: 0, transform: [{ translateX: 16 }] },
+  100: { opacity: 1, transform: [{ translateX: 0 }], easing: EASE_OUT },
+}).duration(200);
 
-/**
- * Entrada: aparece deslizándose cada vez que cambia `key` (también al montar).
- * Devuelve el estilo listo para un Animated.View.
- */
-export function useEnter(key: unknown, from: { x?: number; y?: number } = { x: 28 }) {
-  const t = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+/** Tarjetas que aparecen (descanso, feedback, fin): suben un poco. */
+export const CARD_IN = FadeInDown.duration(250).easing(EASE_OUT);
 
-  useEffect(() => {
-    if (key == null) return;
-    if (reduceMotion) {
-      t.setValue(1);
-      return;
-    }
-    t.setValue(0);
-    spring(t, 1, 8, 90).start();
-  }, [key, t]);
+/** El resumen del entreno: lo único con presupuesto para lucirse. */
+export const SUMMARY_IN = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: 24 }, { scale: 0.95 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: EASE_OUT },
+}).duration(300);
 
-  return {
-    opacity: t,
-    transform: [
-      { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [from.x ?? 0, 0] }) },
-      { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [from.y ?? 0, 0] }) },
-    ],
-  };
-}
+// ── Vibración ────────────────────────────────────────────────────────────────
+// Una por evento con sentido, en el mismo instante que lo visual y nunca como
+// único aviso: en muchos Android no se nota y mucha gente la tiene apagada.
 
-/** Sacudida lateral, para "esto no vale": un campo obligatorio vacío. */
-export function useShake(): [Animated.Value, () => void] {
-  const x = useRef(new Animated.Value(0)).current;
-  const shake = () => {
-    if (reduceMotion) return;
-    x.setValue(0);
-    Animated.sequence(
-      [10, -9, 7, -5, 3, 0].map((toValue) =>
-        Animated.timing(x, { toValue, duration: 45, useNativeDriver: true }),
-      ),
-    ).start();
-  };
-  return [x, shake];
-}
+const safe = (p: Promise<void>) => void p.catch(() => {});
 
-/** Hundirse al pulsar y rebotar al soltar. Para los botones grandes. */
-export function usePressScale(depth = 0.94) {
-  const scale = useRef(new Animated.Value(1)).current;
-  return {
-    scale,
-    onPressIn: () => {
-      if (!reduceMotion) spring(scale, depth, 8, 300).start();
-    },
-    onPressOut: () => {
-      if (!reduceMotion) spring(scale, 1, 4, 180).start();
-    },
-  };
-}
+export const haptic = {
+  /** Un valor avanza un paso: reps ±1, cruzar el umbral de un deslizamiento. */
+  step: () => safe(Haptics.selectionAsync()),
+  /** Algo se confirma: un set registrado, una hoja que vuelve a su sitio. */
+  commit: () => safe(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
+  /** Un set que no se hizo: se confirma, pero no es un logro. */
+  skip: () => safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
+  /** Ejercicio completo, entreno terminado, avisos activados. */
+  success: () => safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
+  /** Falta algo para poder guardar. */
+  error: () => safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
+};

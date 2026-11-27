@@ -8,11 +8,14 @@
  * Desde aquí también se marca que el set —o lo que queda del ejercicio— no se
  * hizo. El motivo es obligatorio: un hueco sin explicación no le dice nada al
  * coach.
+ *
+ * La hoja se cierra arrastrándola hacia abajo, y basta un golpe corto: decide
+ * la velocidad, no solo la distancia. Lo que se guarda se aplica al instante
+ * (el set se marca y el descanso arranca) mientras la hoja baja.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Animated,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -21,7 +24,22 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { usePop, usePressScale, useShake } from '@/lib/motion';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, {
+  Extrapolation,
+  FadeIn,
+  SlideInDown,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { PressScale } from '@/components/PressScale';
+import { EASE_OUT, EASE_SHEET, SWAP_IN, haptic, project, rubberband } from '@/lib/motion';
 import { Ionicons } from '@expo/vector-icons';
 import { color, palette, radius, space } from '@/theme/tokens';
 import { Unit, formatNumber, parseWeightInput } from '@/lib/units';
@@ -52,24 +70,102 @@ interface Props {
   onSkip: (reason: string, wholeExercise: boolean) => void;
   /** Quita el "no se hizo": el set vuelve a pendiente. */
   onUnskip: () => void;
-  /** Vuelve a dejar el set exactamente como lo pautó el coach. */
-  onReset: () => void;
+  /** Se llama cuando la hoja ya terminó de bajar: ahí se desmonta. */
   onClose: () => void;
 }
 
-export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset, onClose }: Props) {
+// Fuera del componente: un builder dentro del render se reconstruye cada vez.
+const SHEET_IN = SlideInDown.duration(300).easing(EASE_SHEET);
+const BACKDROP_IN = FadeIn.duration(250);
+
+export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose }: Props) {
   const [weightText, setWeightText] = useState('');
   const [reps, setReps] = useState(0);
   const [error, setError] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState('');
   const [whole, setWhole] = useState(false);
-  const repsPop = usePop(reps, 1.25);
-  const [shakeX, shake] = useShake();
-  const press = usePressScale(0.95);
+  // ── La hoja: posición, altura medida y arrastre ────────────────────────────
+  const y = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const height = useSharedValue(600);
+  const shakeX = useSharedValue(0);
+
+  /** Aplica `then` ya (mismo instante que la vibración) y baja la hoja. */
+  const dismiss = useCallback(
+    (then?: () => void) => {
+      then?.();
+      // La salida, algo más rápida que la entrada: el atleta ya terminó aquí.
+      y.set(
+        withTiming(height.get(), { duration: 220, easing: EASE_OUT }, (finished) => {
+          if (finished) scheduleOnRN(onClose);
+        }),
+      );
+    },
+    [y, height, onClose],
+  );
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetY([-10, 10])
+        .onStart(() => {
+          cancelAnimation(y);
+          startY.set(y.get());
+        })
+        .onUpdate((e) => {
+          const next = startY.get() + e.translationY;
+          // Hacia abajo sigue al dedo; hacia arriba se resiste.
+          y.set(next >= 0 ? next : rubberband(next, height.get()));
+        })
+        .onEnd((e) => {
+          if (y.get() + project(e.velocityY) > height.get() * 0.4) {
+            y.set(
+              withSpring(
+                height.get(),
+                { duration: 300, dampingRatio: 1, velocity: e.velocityY, overshootClamping: true },
+                (finished) => {
+                  if (finished) scheduleOnRN(onClose);
+                },
+              ),
+            );
+          } else {
+            y.set(withSpring(0, { duration: 300, dampingRatio: 0.8, velocity: e.velocityY }));
+            scheduleOnRN(haptic.commit);
+          }
+        }),
+    [y, startY, height, onClose],
+  );
+
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
+  // El fondo sale del mismo valor: siempre en sincronía con la hoja.
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(y.get(), [0, height.get()], [1, 0], Extrapolation.CLAMP),
+  }));
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
+
+  function shake() {
+    haptic.error();
+    shakeX.set(
+      withSequence(
+        ...[10, -9, 7, -5, 3, 0].map((v) => withTiming(v, { duration: 45, easing: EASE_OUT })),
+      ),
+    );
+  }
+
+  function stepReps(delta: number) {
+    setReps((r) => Math.min(100, Math.max(0, r + delta)));
+    haptic.step();
+  }
+
+  // Se rellena al ABRIR (otro set u otro modo), no en cada render del padre:
+  // el objeto `target` es nuevo en cada render de la pantalla y, atado a él,
+  // borraba lo que el atleta iba tecleando cada vez que cambiaba la cola de sync.
+  const openKey = target === null ? null : `${target.exerciseId}:${target.index}:${target.startSkip ? 1 : 0}`;
 
   useEffect(() => {
     if (!target) return;
+    y.set(0);
     const startKg = target.loggedWeightKg ?? target.targetWeightKg;
     const startReps = parseInt(target.loggedReps ?? '', 10);
     setWeightText(startKg === null ? '' : formatNumber(startKg, unit));
@@ -78,7 +174,8 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
     setSkipping(target.skipReason !== null || target.startSkip === true);
     setReason(target.skipReason ?? '');
     setWhole(false);
-  }, [target, unit]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openKey, unit]);
 
   function saveSkip() {
     const r = reason.trim();
@@ -87,7 +184,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
       shake();
       return;
     }
-    onSkip(r, whole);
+    dismiss(() => onSkip(r, whole));
   }
 
   function save() {
@@ -98,16 +195,28 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
       shake();
       return;
     }
-    onSave(kg, reps);
+    dismiss(() => onSave(kg, reps));
   }
 
   return (
-    <Modal visible={target != null} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={target != null} transparent animationType="none" onRequestClose={() => dismiss()}>
+      {/* En Android un Modal es otra ventana: los gestos necesitan su propia raíz. */}
+      <GestureHandlerRootView style={styles.lift}>
+      <Animated.View
+        entering={BACKDROP_IN}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
+      />
       {/* Sube con el teclado: sin esto, en Android tapa el campo que se escribe. */}
       <KeyboardAvoidingView style={styles.lift} behavior="padding">
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Cerrar" />
+        <Pressable style={styles.lift} onPress={() => dismiss()} accessibilityLabel="Cerrar" />
 
-        <View style={styles.sheet}>
+        <GestureDetector gesture={pan}>
+        <Animated.View
+          entering={SHEET_IN}
+          onLayout={(e) => height.set(e.nativeEvent.layout.height)}
+          style={[styles.sheet, sheetStyle]}
+        >
           <View style={styles.grabber} />
 
           {skipping ? (
@@ -139,7 +248,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
                 </View>
 
                 <Text style={styles.fieldLabel}>Motivo</Text>
-                <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
+                <Animated.View style={shakeStyle}>
                 <TextInput
                   value={reason}
                   onChangeText={(t) => {
@@ -181,8 +290,8 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
               <View style={styles.actions}>
                 <Pressable
                   onPress={() => {
-                    if (target?.skipReason != null) onUnskip();
-                    else if (target?.startSkip) onClose();
+                    if (target?.skipReason != null) dismiss(onUnskip);
+                    else if (target?.startSkip) dismiss();
                     else setSkipping(false);
                   }}
                   accessibilityRole="button"
@@ -192,17 +301,14 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
                     {target?.skipReason != null ? 'Quitar la X' : 'Volver'}
                   </Text>
                 </Pressable>
-                <Animated.View style={[styles.grow, { transform: [{ scale: press.scale }] }]}>
-                  <Pressable
-                    onPress={saveSkip}
-                    onPressIn={press.onPressIn}
-                    onPressOut={press.onPressOut}
-                    accessibilityRole="button"
-                    style={styles.primary}
-                  >
-                    <Text style={styles.primaryText}>Guardar</Text>
-                  </Pressable>
-                </Animated.View>
+                <PressScale
+                  onPress={saveSkip}
+                  accessibilityRole="button"
+                  containerStyle={styles.grow}
+                  style={styles.primary}
+                >
+                  <Text style={styles.primaryText}>Guardar</Text>
+                </PressScale>
               </View>
             </>
           ) : (
@@ -227,18 +333,20 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
             <Text style={styles.fieldLabel}>Repeticiones que conseguiste</Text>
             <View style={styles.stepper}>
               <Pressable
-                onPress={() => setReps((r) => Math.max(0, r - 1))}
+                onPress={() => stepReps(-1)}
                 accessibilityRole="button"
                 accessibilityLabel="Una repetición menos"
                 style={({ pressed }) => [styles.step, pressed && styles.pressed]}
               >
                 <Text style={styles.stepText}>−</Text>
               </Pressable>
-              <Animated.Text style={[styles.reps, { transform: [{ scale: repsPop }] }]}>
-                {reps}
-              </Animated.Text>
+              <View style={styles.repsBox}>
+                <Animated.Text key={reps} entering={SWAP_IN} style={styles.reps}>
+                  {reps}
+                </Animated.Text>
+              </View>
               <Pressable
-                onPress={() => setReps((r) => Math.min(100, r + 1))}
+                onPress={() => stepReps(1)}
                 accessibilityRole="button"
                 accessibilityLabel="Una repetición más"
                 style={({ pressed }) => [styles.step, pressed && styles.pressed]}
@@ -248,7 +356,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
             </View>
 
             <Text style={styles.fieldLabel}>Peso que usaste ({unit})</Text>
-            <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
+            <Animated.View style={shakeStyle}>
             <TextInput
               value={weightText}
               onChangeText={(t) => {
@@ -283,7 +391,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
 
           <View style={styles.actions}>
             <Pressable
-              onPress={onReset}
+              onPress={() => dismiss()}
               accessibilityRole="button"
               style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
             >
@@ -291,29 +399,29 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onReset
                 {target?.targetWeightKg === null ? 'Cancelar' : 'Lo hice tal cual'}
               </Text>
             </Pressable>
-            <Animated.View style={[styles.grow, { transform: [{ scale: press.scale }] }]}>
-              <Pressable
-                onPress={save}
-                onPressIn={press.onPressIn}
-                onPressOut={press.onPressOut}
-                accessibilityRole="button"
-                style={styles.primary}
-              >
-                <Text style={styles.primaryText}>Guardar</Text>
-              </Pressable>
-            </Animated.View>
+            <PressScale
+              onPress={save}
+              accessibilityRole="button"
+              containerStyle={styles.grow}
+              style={styles.primary}
+            >
+              <Text style={styles.primaryText}>Guardar</Text>
+            </PressScale>
           </View>
           </>
           )}
-        </View>
+        </Animated.View>
+        </GestureDetector>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   lift: { flex: 1 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(10,10,10,0.72)' },
+  backdrop: { backgroundColor: 'rgba(10,10,10,0.72)' },
+  repsBox: { flex: 1, alignItems: 'center' },
   sheet: {
     backgroundColor: color.bgRaised,
     borderTopLeftRadius: radius.sheet,
@@ -361,7 +469,6 @@ const styles = StyleSheet.create({
   },
   stepText: { color: color.text, fontSize: 22 },
   reps: {
-    flex: 1,
     textAlign: 'center',
     color: color.text,
     fontSize: 30,

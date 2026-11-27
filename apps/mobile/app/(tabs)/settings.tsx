@@ -7,7 +7,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Animated,
   AppState,
   Linking,
   Pressable,
@@ -30,7 +29,9 @@ import { Screen } from '@/components/Screen';
 import { Chip } from '@/components/Chip';
 import { Toggle } from '@/components/Toggle';
 import { Ionicons } from '@expo/vector-icons';
-import { useEnter, usePop, usePressScale } from '@/lib/motion';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { PressScale } from '@/components/PressScale';
+import { CARD_IN, EASE_OUT, haptic } from '@/lib/motion';
 import { RecordsPanel } from '@/features/records/RecordsPanel';
 import { useSession } from '@/stores/session';
 import { THEME_KEY, type ThemePref, color, radius, space, themePref } from '@/theme/tokens';
@@ -289,33 +290,6 @@ function RestAlarm() {
   const [granted, setGranted] = useState<boolean | null>(null);
   const [canAsk, setCanAsk] = useState(true);
   const [testing, setTesting] = useState(false);
-  // Al cambiar el estado (activarlos) el bloque entra de nuevo y la campana rebota.
-  const enter = useEnter(granted, { y: 10 });
-  const bellPop = usePop(granted, 1.35);
-  const press = usePressScale();
-  // Durante la prueba la campana se balancea y una barra cuenta los 5 s.
-  const ring = useRef(new Animated.Value(0)).current;
-  const countdown = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!testing) {
-      ring.stopAnimation();
-      ring.setValue(0);
-      return;
-    }
-    countdown.setValue(0);
-    Animated.timing(countdown, { toValue: 1, duration: 5000, useNativeDriver: true }).start();
-    const swing = Animated.loop(
-      Animated.sequence([
-        ...[1, -1, 0.7, -0.7, 0].map((toValue) =>
-          Animated.timing(ring, { toValue, duration: 70, useNativeDriver: true }),
-        ),
-        Animated.delay(550),
-      ]),
-    );
-    swing.start();
-    return () => swing.stop();
-  }, [testing, ring, countdown]);
 
   useEffect(() => {
     const check = () =>
@@ -339,6 +313,7 @@ function RestAlarm() {
       return;
     }
     const p = await Notifications.requestPermissionsAsync();
+    if (p.granted) haptic.success();
     setGranted(p.granted);
     setCanAsk(p.canAskAgain);
   }
@@ -352,16 +327,11 @@ function RestAlarm() {
   if (granted === null) return null;
 
   return (
-    <Animated.View style={[styles.alarm, enter]}>
+    // Al cambiar de estado (activarlos) el bloque vuelve a entrar: se nota el cambio.
+    <Animated.View key={String(granted)} entering={CARD_IN} style={styles.alarm}>
       <View style={styles.alarmRow}>
-        <Animated.View
-          style={{
-            transform: [
-              { scale: bellPop },
-              { rotate: ring.interpolate({ inputRange: [-1, 1], outputRange: ['-22deg', '22deg'] }) },
-            ],
-          }}
-        >
+        {/* Durante la prueba la campana se balancea: es lo que está a punto de sonar. */}
+        <Animated.View style={testing ? styles.bellRinging : undefined}>
           <Ionicons
             name={granted ? 'notifications' : 'notifications-off-outline'}
             size={20}
@@ -374,80 +344,45 @@ function RestAlarm() {
             : 'Avisos desactivados: el descanso solo se ve con la app abierta.'}
         </Text>
       </View>
-      <Animated.View style={[styles.alarmButton, { transform: [{ scale: press.scale }] }]}>
-        <Pressable
-          onPress={() => void (granted ? test() : enable())}
-          onPressIn={press.onPressIn}
-          onPressOut={press.onPressOut}
-          disabled={testing}
-          accessibilityRole="button"
-          style={[styles.danger, styles.alarmPress, testing && styles.pressed]}
-        >
-          <Text style={styles.secondaryText}>
-            {granted
-              ? testing
-                ? 'Sonará en 5 s…'
-                : 'Probar aviso'
-              : canAsk
-                ? 'Activar avisos'
-                : 'Activar en ajustes del teléfono'}
-          </Text>
-          {testing ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.alarmBar, { transform: [{ scaleX: countdown }] }]}
-            />
-          ) : null}
-        </Pressable>
-      </Animated.View>
+      <PressScale
+        onPress={() => void (granted ? test() : enable())}
+        disabled={testing}
+        accessibilityRole="button"
+        containerStyle={styles.alarmButton}
+        style={[styles.danger, styles.alarmPress, testing && styles.pressed]}
+      >
+        <Text style={styles.secondaryText}>
+          {granted
+            ? testing
+              ? 'Sonará en 5 s…'
+              : 'Probar aviso'
+            : canAsk
+              ? 'Activar avisos'
+              : 'Activar en ajustes del teléfono'}
+        </Text>
+        {/* Cuenta los 5 s de la prueba. Absoluta y sin hijos: animar su
+            ancho no recoloca nada más. Lineal: es tiempo que pasa. */}
+        {testing ? <Animated.View pointerEvents="none" style={styles.alarmBar} /> : null}
+      </PressScale>
     </Animated.View>
   );
 }
 
 /**
- * Despliega o recoge su contenido: la altura se abre con un muelle y el
- * contenido baja y aparece un poco por detrás, como una cortina.
+ * Muestra u oculta su contenido con un fundido corto. No anima la altura
+ * (eso recoloca la pantalla en cada frame): el contenido entra y sale.
  */
 function Reveal({ open, children }: { open: boolean; children: React.ReactNode }) {
-  const anim = useRef(new Animated.Value(open ? 1 : 0)).current;
-  const [height, setHeight] = useState<number | null>(null);
-
-  useEffect(() => {
-    Animated.spring(anim, {
-      toValue: open ? 1 : 0,
-      friction: 9,
-      tension: 70,
-      useNativeDriver: false,
-    }).start();
-  }, [open, anim]);
-
+  if (!open) return null;
   return (
-    <Animated.View
-      pointerEvents={open ? 'auto' : 'none'}
-      style={{
-        overflow: 'hidden',
-        // Hasta medir el contenido se deja a su altura natural.
-        height:
-          height === null
-            ? undefined
-            : anim.interpolate({ inputRange: [0, 1], outputRange: [0, height], extrapolate: 'clamp' }),
-        opacity: anim.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.2, 1], extrapolate: 'clamp' }),
-      }}
-    >
-      <Animated.View
-        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-        style={{
-          transform: [
-            { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) },
-            { scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1], extrapolate: 'clamp' }) },
-          ],
-        }}
-      >
-        {children}
-      </Animated.View>
+    <Animated.View entering={REVEAL_IN} exiting={REVEAL_OUT}>
+      {children}
     </Animated.View>
   );
 }
+
+const REVEAL_IN = FadeIn.duration(200).easing(EASE_OUT);
+const REVEAL_OUT = FadeOut.duration(150).easing(EASE_OUT);
 
 /**
  * Qué versión está corriendo este teléfono.
@@ -528,11 +463,26 @@ const styles = StyleSheet.create({
   alarmBar: {
     position: 'absolute',
     left: 0,
-    right: 0,
     bottom: 0,
     height: 3,
     backgroundColor: color.accent,
-    transformOrigin: 'left',
+    animationName: { from: { width: '0%' }, to: { width: '100%' } },
+    animationDuration: '5s',
+    animationTimingFunction: 'linear',
+  },
+  bellRinging: {
+    animationName: {
+      '0%': { transform: [{ rotate: '0deg' }] },
+      '6%': { transform: [{ rotate: '18deg' }] },
+      '12%': { transform: [{ rotate: '-16deg' }] },
+      '18%': { transform: [{ rotate: '10deg' }] },
+      '24%': { transform: [{ rotate: '-6deg' }] },
+      '30%': { transform: [{ rotate: '0deg' }] },
+      '100%': { transform: [{ rotate: '0deg' }] },
+    },
+    animationDuration: '1s',
+    animationIterationCount: 'infinite',
+    animationTimingFunction: 'ease-in-out',
   },
   groupHelp: { color: color.textMuted, fontSize: 12, lineHeight: 18 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: 2 },

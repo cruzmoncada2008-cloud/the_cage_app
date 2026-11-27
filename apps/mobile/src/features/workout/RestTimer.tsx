@@ -8,7 +8,10 @@
  */
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { PressScale } from '@/components/PressScale';
+import { CARD_IN } from '@/lib/motion';
 import * as Notifications from 'expo-notifications';
 import { color, condensed, radius, space } from '@/theme/tokens';
 import { formatRest } from '@/lib/prescription';
@@ -69,8 +72,9 @@ interface Props {
 
 export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
   const [left, setLeft] = useState(seconds);
-  const progress = useRef(new Animated.Value(1)).current;
-  const enter = useRef(new Animated.Value(0)).current;
+  // Lo que queda de descanso, de 1 a 0, contado en el hilo de UI.
+  const progress = useSharedValue(1);
+  const fill = useAnimatedStyle(() => ({ width: `${progress.get() * 100}%` }));
   const endsAt = useRef(0);
   const alarm = useRef<Promise<string | null> | null>(null);
 
@@ -95,14 +99,10 @@ export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
     if (runKey == null) return;
 
     setLeft(seconds);
-    progress.setValue(1);
-    enter.setValue(0);
-    Animated.spring(enter, { toValue: 1, friction: 7, tension: 80, useNativeDriver: true }).start();
-    Animated.timing(progress, {
-      toValue: 0,
-      duration: seconds * 1000,
-      useNativeDriver: false,
-    }).start();
+    // Movimiento constante: lineal. La barra es absoluta y sin hijos, así que
+    // animar su ancho no recoloca nada más (y conserva el borde redondeado).
+    progress.set(1);
+    progress.set(withTiming(0, { duration: seconds * 1000, easing: Easing.linear }));
 
     // Contamos contra el reloj, no sumando ticks: si el sistema retrasa el
     // intervalo, el número sigue siendo el correcto.
@@ -124,12 +124,13 @@ export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
     alarm.current = scheduleAlarm(seconds);
 
     return () => {
+      cancelAnimation(progress);
       clearInterval(id);
       alarm.current
         ?.then((n) => (n ? Notifications.cancelScheduledNotificationAsync(n) : undefined))
         .catch(() => {});
     };
-  }, [runKey, seconds, progress, enter]);
+  }, [runKey, seconds, progress]);
 
   if (runKey == null) return null;
 
@@ -137,34 +138,14 @@ export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
 
   return (
     <View style={styles.block}>
-      <Animated.View
-        style={[
-          styles.inner,
-          {
-            opacity: enter,
-            transform: [
-              { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-18, 0] }) },
-              { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
-            ],
-          },
-        ]}
-      >
+      {/* Entra con cada set marcado: la clave lo vuelve a montar. */}
+      <Animated.View key={runKey} entering={CARD_IN} style={styles.inner}>
       <View style={styles.head}>
         <Text style={styles.time}>{formatRest(Math.max(0, left))}</Text>
         <Text style={styles.label}>{done ? 'Descanso completo' : 'Descanso'}</Text>
       </View>
       <View style={styles.track}>
-        <Animated.View
-          style={[
-            styles.fill,
-            {
-              width: progress.interpolate({
-                inputRange: [0, 1],
-                outputRange: ['0%', '100%'],
-              }),
-            },
-          ]}
-        />
+        <Animated.View style={[styles.fill, fill]} />
       </View>
       {askNotify && !done ? (
         <View style={styles.notify}>
@@ -181,13 +162,9 @@ export function RestTimer({ seconds, runKey, onDismiss, children }: Props) {
         </View>
       ) : null}
       {children}
-      <Pressable
-        onPress={onDismiss}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.skip, pressed && { opacity: 0.7 }]}
-      >
+      <PressScale onPress={onDismiss} accessibilityRole="button" style={styles.skip}>
         <Text style={styles.skipText}>{done ? 'Siguiente set' : 'Saltar descanso'}</Text>
-      </Pressable>
+      </PressScale>
       </Animated.View>
     </View>
   );
@@ -215,7 +192,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.28)',
     overflow: 'hidden',
   },
-  fill: { height: 6, backgroundColor: color.bone },
+  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 3, backgroundColor: color.bone },
   notify: {
     flexDirection: 'row',
     alignItems: 'center',

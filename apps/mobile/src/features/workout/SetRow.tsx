@@ -10,14 +10,30 @@
  * columnas las fija la cabecera de SessionExerciseCard; si cambias un ancho
  * aquí, cámbialo allí.
  *
+ * Un set pendiente también se registra deslizando: a la derecha es lo mismo
+ * que el check, a la izquierda abre "no se hizo". El check sigue ahí: el
+ * gesto es un atajo, nunca el único camino.
+ *
  * Es el componente más caliente de la app: va memoizado y solo recibe
  * primitivos y callbacks estables.
  */
 
-import { memo } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFlash, usePop, usePressScale } from '@/lib/motion';
+import { memo, useMemo, useRef } from 'react';
+import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  cancelAnimation,
+  interpolate,
+  Extrapolation,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
+import { PressScale } from '@/components/PressScale';
+import { SWAP_IN, haptic, project, rubberband } from '@/lib/motion';
 import { color, palette, radius, space } from '@/theme/tokens';
 import { Unit, formatNumber } from '@/lib/units';
 
@@ -52,10 +68,17 @@ interface Props {
 
   onToggle: () => void;
   onReport: () => void;
+  /** Deslizar a la izquierda: abrir "no se hizo". */
+  onSkip: () => void;
 }
 
 /** Anchos de las columnas fijas. La cabecera de la tabla usa los mismos. */
 export const SET_COLUMNS = { menu: 34, result: 34, check: 48 } as const;
+
+/** A partir de aquí (o con un golpe que llegaría hasta aquí) el deslizamiento cuenta. */
+const THRESHOLD = 88;
+/** Lo que sigue la fila al dedo antes de empezar a resistirse. */
+const TRAVEL = 120;
 
 export const SetRow = memo(function SetRow({
   index,
@@ -75,13 +98,9 @@ export const SetRow = memo(function SetRow({
   skipReason,
   onToggle,
   onReport,
+  onSkip,
 }: Props) {
   const skipped = skipReason != null;
-  // Al registrarse (hecho o no hecho) el check rebota y la fila destella.
-  const state = skipped ? 'skip' : done ? 'done' : null;
-  const pop = usePop(state);
-  const flash = useFlash(state);
-  const press = usePressScale(0.86);
   const hasTarget = targetWeightKg !== null && targetReps !== null;
   const loggedRepsN = loggedReps == null ? null : parseInt(loggedReps, 10);
   const weightChanged =
@@ -101,134 +120,229 @@ export const SetRow = memo(function SetRow({
     : done
       ? null
       : !hasTarget
-        ? 'Registra tu peso con el check.'
+        ? 'Registra tu peso con el check o deslizando.'
         : isNext
           ? why
           : null;
 
+  // El check y el deslizamiento a la derecha hacen lo mismo.
+  const commit = hasTarget && !skipped ? onToggle : onReport;
+
+  // Los callbacks llegan nuevos en cada render de la tarjeta. Si el gesto
+  // dependiera de ellos se reconstruiría a mitad de un arrastre y lo soltaría;
+  // así el gesto es estable y siempre llama al último.
+  const actions = useRef({ commit, onSkip });
+  actions.current = { commit, onSkip };
+  const fire = useMemo(
+    () => (dir: number) => (dir > 0 ? actions.current.commit() : actions.current.onSkip()),
+    [],
+  );
+
+  const x = useSharedValue(0);
+  const startX = useSharedValue(0);
+  const canSwipe = !done && !skipped;
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(canSwipe)
+        // Declarar el eje: sin esto el gesto le roba el scroll vertical a la lista.
+        .activeOffsetX([-12, 12])
+        .failOffsetY([-10, 10])
+        .onStart(() => {
+          cancelAnimation(x);
+          startX.set(x.get());
+        })
+        .onUpdate((e) => {
+          const next = startX.get() + e.translationX;
+          const over = Math.abs(next) - TRAVEL;
+          x.set(over <= 0 ? next : Math.sign(next) * (TRAVEL + rubberband(over, TRAVEL)));
+        })
+        .onEnd((e) => {
+          // Decide la velocidad, no solo la distancia: un golpe corto basta.
+          const projected = x.get() + project(e.velocityX);
+          const dir = projected > THRESHOLD ? 1 : projected < -THRESHOLD ? -1 : 0;
+          x.set(withSpring(0, { duration: 300, dampingRatio: dir === 0 ? 1 : 0.8, velocity: e.velocityX }));
+          if (dir !== 0) scheduleOnRN(fire, dir);
+        }),
+    [canSwipe, x, startX, fire],
+  );
+
+  // Un toque al cruzar el umbral, en los dos sentidos: se nota cuándo soltar.
+  useAnimatedReaction(
+    () => (x.get() > THRESHOLD ? 1 : x.get() < -THRESHOLD ? -1 : 0),
+    (cur, prev) => {
+      if (prev !== null && cur !== prev && cur !== 0) scheduleOnRN(haptic.step);
+    },
+  );
+
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const doneReveal = useAnimatedStyle(() => ({
+    opacity: interpolate(x.get(), [0, THRESHOLD], [0, 1], Extrapolation.CLAMP),
+  }));
+  const skipReveal = useAnimatedStyle(() => ({
+    opacity: interpolate(x.get(), [-THRESHOLD, 0], [1, 0], Extrapolation.CLAMP),
+  }));
+  const doneIcon = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(x.get(), [THRESHOLD * 0.5, THRESHOLD], [0.85, 1], Extrapolation.CLAMP) }],
+  }));
+  const skipIcon = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(x.get(), [-THRESHOLD, -THRESHOLD * 0.5], [1, 0.85], Extrapolation.CLAMP) }],
+  }));
+
+  const state = skipped ? 'skip' : done ? 'done' : 'pending';
+
   return (
-    <View style={[styles.row, isNext && styles.rowNext]}>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          styles.flash,
-          { opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, skipped ? 0.22 : 0.16] }) },
-        ]}
-      />
-      <View style={styles.cols}>
-        <Pressable
-          onPress={onReport}
-          accessibilityRole="button"
-          accessibilityLabel={
-            done ? `Corregir el set ${index + 1}` : `No pude con el set ${index + 1}`
-          }
-          hitSlop={{ top: 8, bottom: 8, left: 8 }}
-          style={({ pressed }) => [styles.menu, pressed && styles.pressed]}
-        >
-          <Ionicons name="ellipsis-vertical" size={16} color={color.textFaint} />
-        </Pressable>
-
-        <View style={styles.cell}>
-          {techniqueTag !== undefined ? (
-            <Text style={[styles.kind, styles.kindTech]}>{techniqueTag}</Text>
-          ) : kind !== undefined ? (
-            <Text style={styles.kind}>{kind === 'top' ? 'TOP' : 'B-O'}</Text>
-          ) : null}
-          <Text style={[styles.value, (done || skipped) && styles.valueDone, weightChanged && styles.valueChanged]}>
-            {skipped || shownWeight === null ? '—' : formatNumber(shownWeight, unit)}
-          </Text>
-          {weightChanged ? (
-            <Text style={styles.was}>{formatNumber(targetWeightKg, unit)}</Text>
-          ) : null}
-          {chain !== undefined ? <Text style={styles.chain}>{chain}</Text> : null}
-        </View>
-
-        <View style={styles.cell}>
-          <Text style={[styles.value, (done || skipped) && styles.valueDone, repsChanged && styles.valueChanged]}>
-            {skipped ? '—' : (shownReps ?? repsHint ?? '—')}
-            {done && loggedSubSets ? (
-              <Text style={styles.subSets}>+{loggedSubSets}</Text>
-            ) : null}
-          </Text>
-          {repsChanged ? <Text style={styles.was}>{targetReps}</Text> : null}
-        </View>
-
-        <View
-          style={styles.result}
-          accessible={done}
-          accessibilityLabel={
-            deviated ? 'Reportado, el motor lo tendrá en cuenta' : 'Objetivo cumplido'
-          }
-        >
-          {done && hasTarget ? (
-            <Ionicons
-              name={deviated ? (above ? 'trending-up' : 'trending-down') : 'radio-button-on-outline'}
-              size={deviated ? 18 : 19}
-              color={deviated ? (above ? palette.a300 : color.accent) : color.textFaint}
-            />
-          ) : null}
-        </View>
-
-        <Animated.View style={{ transform: [{ scale: Animated.multiply(pop, press.scale) }] }}>
-        <Pressable
-          onPress={hasTarget && !skipped ? onToggle : onReport}
-          onPressIn={press.onPressIn}
-          onPressOut={press.onPressOut}
-          accessibilityRole="checkbox"
-          accessibilityLabel={
-            skipped
-              ? `Set ${index + 1} no se hizo: ${skipReason}`
-              : hasTarget
-              ? done
-                ? `Desmarcar set ${index + 1}`
-                : `Marcar set ${index + 1} como hecho`
-              : `Registrar el set ${index + 1}`
-          }
-          accessibilityState={{ checked: done }}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.check,
-            skipped
-              ? styles.checkSkipped
-              : done
-                ? styles.checkDone
-                : isNext
-                  ? styles.checkNext
-                  : styles.checkPending,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Ionicons
-            name={skipped ? 'close' : done ? 'checkmark' : 'ellipse-outline'}
-            size={skipped ? 22 : done ? 19 : 15}
-            color={skipped ? color.accent : done ? color.onDone : color.textFaint}
-          />
-        </Pressable>
-        </Animated.View>
-      </View>
-
-      {note ? (
-        <Text style={[styles.why, skipped && styles.whySkipped]} numberOfLines={2}>
-          {note}
-        </Text>
+    <View style={styles.row}>
+      {canSwipe ? (
+        <>
+          <Animated.View pointerEvents="none" style={[styles.action, styles.actionDone, doneReveal]}>
+            <Animated.View style={[styles.actionInner, doneIcon]}>
+              <Ionicons name="checkmark" size={20} color={color.onDone} />
+              <Text style={styles.actionDoneText}>{hasTarget ? 'Hecho' : 'Registrar'}</Text>
+            </Animated.View>
+          </Animated.View>
+          <Animated.View pointerEvents="none" style={[styles.action, styles.actionSkip, skipReveal]}>
+            <Animated.View style={[styles.actionInner, skipIcon]}>
+              <Text style={styles.actionSkipText}>No se hizo</Text>
+              <Ionicons name="close" size={20} color={color.onAccent} />
+            </Animated.View>
+          </Animated.View>
+        </>
       ) : null}
+
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.surface, isNext && styles.surfaceNext, slide]}>
+          <View style={styles.cols}>
+            <Pressable
+              onPress={onReport}
+              accessibilityRole="button"
+              accessibilityLabel={
+                done ? `Corregir el set ${index + 1}` : `No pude con el set ${index + 1}`
+              }
+              hitSlop={{ top: 8, bottom: 8, left: 8 }}
+              style={({ pressed }) => [styles.menu, pressed && styles.pressed]}
+            >
+              <Ionicons name="ellipsis-vertical" size={16} color={color.textFaint} />
+            </Pressable>
+
+            <View style={styles.cell}>
+              {techniqueTag !== undefined ? (
+                <Text style={[styles.kind, styles.kindTech]}>{techniqueTag}</Text>
+              ) : kind !== undefined ? (
+                <Text style={styles.kind}>{kind === 'top' ? 'TOP' : 'B-O'}</Text>
+              ) : null}
+              <Text style={[styles.value, (done || skipped) && styles.valueDone, weightChanged && styles.valueChanged]}>
+                {skipped || shownWeight === null ? '—' : formatNumber(shownWeight, unit)}
+              </Text>
+              {weightChanged ? (
+                <Text style={styles.was}>{formatNumber(targetWeightKg, unit)}</Text>
+              ) : null}
+              {chain !== undefined ? <Text style={styles.chain}>{chain}</Text> : null}
+            </View>
+
+            <View style={styles.cell}>
+              <Text style={[styles.value, (done || skipped) && styles.valueDone, repsChanged && styles.valueChanged]}>
+                {skipped ? '—' : (shownReps ?? repsHint ?? '—')}
+                {done && loggedSubSets ? (
+                  <Text style={styles.subSets}>+{loggedSubSets}</Text>
+                ) : null}
+              </Text>
+              {repsChanged ? <Text style={styles.was}>{targetReps}</Text> : null}
+            </View>
+
+            <View
+              style={styles.result}
+              accessible={done}
+              accessibilityLabel={
+                deviated ? 'Reportado, el motor lo tendrá en cuenta' : 'Objetivo cumplido'
+              }
+            >
+              {done && hasTarget ? (
+                <Ionicons
+                  name={deviated ? (above ? 'trending-up' : 'trending-down') : 'radio-button-on-outline'}
+                  size={deviated ? 18 : 19}
+                  color={deviated ? (above ? palette.a300 : color.accent) : color.textFaint}
+                />
+              ) : null}
+            </View>
+
+            <PressScale
+              onPress={commit}
+              accessibilityRole="checkbox"
+              accessibilityLabel={
+                skipped
+                  ? `Set ${index + 1} no se hizo: ${skipReason}`
+                  : hasTarget
+                    ? done
+                      ? `Desmarcar set ${index + 1}`
+                      : `Marcar set ${index + 1} como hecho`
+                    : `Registrar el set ${index + 1}`
+              }
+              accessibilityState={{ checked: done }}
+              hitSlop={8}
+              style={[
+                styles.check,
+                skipped
+                  ? styles.checkSkipped
+                  : done
+                    ? styles.checkDone
+                    : isNext
+                      ? styles.checkNext
+                      : styles.checkPending,
+              ]}
+            >
+              {/* Con la clave cambia de icono montándose de nuevo: el ✓ o la X
+                  entran con un pop corto. Al abrir la sesión no se anima nada
+                  (LayoutAnimationConfig en la pantalla). */}
+              <Animated.View key={state} entering={state === 'pending' ? undefined : SWAP_IN}>
+                <Ionicons
+                  name={skipped ? 'close' : done ? 'checkmark' : 'ellipse-outline'}
+                  size={skipped ? 22 : done ? 19 : 15}
+                  color={skipped ? color.accent : done ? color.onDone : color.textFaint}
+                />
+              </Animated.View>
+            </PressScale>
+          </View>
+
+          {note ? (
+            <Text style={[styles.why, skipped && styles.whySkipped]} numberOfLines={2}>
+              {note}
+            </Text>
+          ) : null}
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
   row: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.border,
+    overflow: 'hidden',
+  },
+  // Lo que se desliza: opaco, para tapar las acciones que hay debajo.
+  surface: {
     minHeight: 60,
     justifyContent: 'center',
     paddingVertical: space.xs,
     paddingLeft: space.xs,
     paddingRight: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.border,
+    backgroundColor: color.bg,
   },
-  rowNext: { backgroundColor: color.rowHighlight },
-  flash: { backgroundColor: color.accent },
+  surfaceNext: { backgroundColor: color.rowNextSolid },
+  action: {
+    ...StyleSheet.absoluteFill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: space.lg,
+  },
+  actionDone: { backgroundColor: color.done, justifyContent: 'flex-start' },
+  actionSkip: { backgroundColor: color.accent, justifyContent: 'flex-end' },
+  actionInner: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  actionDoneText: { color: color.onDone, fontSize: 14, fontWeight: '600' },
+  actionSkipText: { color: color.onAccent, fontSize: 14, fontWeight: '600' },
   cols: { flexDirection: 'row', alignItems: 'center' },
   menu: {
     width: SET_COLUMNS.menu,
@@ -263,6 +377,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    // El cambio de color al marcar acompaña al pop del icono. Incluye
+    // `transform` para no pisar la transición de PressScale.
+    transitionProperty: ['transform', 'backgroundColor', 'borderColor'],
+    transitionDuration: '150ms',
+    transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
   },
   checkDone: { backgroundColor: color.done, borderColor: color.done },
   checkPending: { backgroundColor: 'transparent', borderColor: color.border },

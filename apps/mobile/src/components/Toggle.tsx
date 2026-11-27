@@ -2,11 +2,14 @@
  * Interruptor de encendido/apagado.
  *
  * El de React Native se ve distinto en cada sistema y no sigue los colores de
- * la app: este desliza el círculo con un muelle y funde el color de la pista.
+ * la app. Este desliza el círculo y cambia el color en 150 ms, sin rebote: es
+ * un ajuste, se toca poco y no tiene nada que celebrar. Un toque de vibración
+ * confirma el cambio de estado.
  */
 
-import { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { haptic } from '@/lib/motion';
 import { color, palette } from '@/theme/tokens';
 
 interface Props {
@@ -19,74 +22,32 @@ const W = 52;
 const H = 30;
 const THUMB = 24;
 const PAD = (H - THUMB) / 2;
+/** Recorrido del círculo dentro de la pista (descontado el borde). */
+const TRAVEL = W - THUMB - PAD * 2 - 2;
 
 export function Toggle({ value, onChange, label }: Props) {
-  const on = useRef(new Animated.Value(value ? 1 : 0)).current;
-
-  useEffect(() => {
-    Animated.spring(on, {
-      toValue: value ? 1 : 0,
-      friction: 6,
-      tension: 120,
-      // Anima colores: el driver nativo no puede.
-      useNativeDriver: false,
-    }).start();
-  }, [value, on]);
-
   return (
     <Pressable
-      onPress={() => onChange(!value)}
+      onPress={() => {
+        haptic.step();
+        onChange(!value);
+      }}
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked: value }}
       hitSlop={8}
     >
-      <Animated.View
-        style={[
-          styles.track,
-          {
-            backgroundColor: on.interpolate({
-              inputRange: [0, 1],
-              outputRange: [color.bgSunken, color.accent],
-            }),
-            borderColor: on.interpolate({
-              inputRange: [0, 1],
-              outputRange: [color.border, color.accent],
-            }),
-          },
-        ]}
-      >
-        <Animated.View
-          style={[
-            styles.thumb,
-            {
-              backgroundColor: on.interpolate({
-                inputRange: [0, 1],
-                outputRange: [palette.n500, color.onAccent],
-              }),
-              transform: [
-                {
-                  translateX: on.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0, W - THUMB - PAD * 2 - 2],
-                  }),
-                },
-                // Se estira un poco a mitad de camino, como si lo arrastraras.
-                {
-                  scaleX: on.interpolate({
-                    inputRange: [0, 0.5, 1],
-                    outputRange: [1, 1.25, 1],
-                    extrapolate: 'clamp',
-                  }),
-                },
-              ],
-            },
-          ]}
-        />
+      <Animated.View style={[styles.track, value && styles.trackOn]}>
+        <Animated.View style={[styles.thumb, value && styles.thumbOn]} />
       </Animated.View>
     </Pressable>
   );
 }
+
+const TRANSITION = {
+  transitionDuration: '150ms',
+  transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
+} as const;
 
 const styles = StyleSheet.create({
   track: {
@@ -96,6 +57,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: PAD,
     justifyContent: 'center',
+    backgroundColor: color.bgSunken,
+    borderColor: color.border,
+    transitionProperty: ['backgroundColor', 'borderColor'],
+    ...TRANSITION,
   },
-  thumb: { width: THUMB, height: THUMB, borderRadius: THUMB / 2 },
+  trackOn: { backgroundColor: color.accent, borderColor: color.accent },
+  thumb: {
+    width: THUMB,
+    height: THUMB,
+    borderRadius: THUMB / 2,
+    backgroundColor: palette.n500,
+    transform: [{ translateX: 0 }],
+    transitionProperty: ['transform', 'backgroundColor'],
+    ...TRANSITION,
+  },
+  thumbOn: { backgroundColor: color.onAccent, transform: [{ translateX: TRAVEL }] },
 });

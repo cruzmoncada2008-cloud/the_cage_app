@@ -2,7 +2,7 @@
   "expo": {
     "name": "The Cage",
     "slug": "the-cage",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "scheme": "thecage",
     "userInterfaceStyle": "automatic",

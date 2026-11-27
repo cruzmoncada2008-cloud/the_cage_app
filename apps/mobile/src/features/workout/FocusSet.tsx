@@ -6,8 +6,10 @@
  * ya hecho o dar feedback.
  */
 
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useEnter, usePressScale } from '@/lib/motion';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { PressScale } from '@/components/PressScale';
+import { NEXT_IN } from '@/lib/motion';
 import { LoadedBar } from './LoadedBar';
 import { type Unit, formatNumber } from '@/lib/units';
 import type { WarmupSet } from '@/lib/warmup';
@@ -60,15 +62,12 @@ export function FocusSet({
   const warm = warmup !== undefined ? warmup.sets[warmup.done] : undefined;
   // El set que toca entra desde la derecha cada vez que cambia: se nota que
   // avanzaste sin tener que leer el número.
-  const enter = useEnter(
-    warm !== undefined ? `${exerciseName}:w${warmup?.done}` : `${exerciseName}:${setNumber}`,
-  );
-  const press = usePressScale();
+  const step = warm !== undefined ? `${exerciseName}:w${warmup?.done}` : `${exerciseName}:${setNumber}`;
 
   if (warmup !== undefined && warm !== undefined) {
     return (
       <View style={styles.block}>
-        <Animated.View style={[styles.inner, enter]}>
+        <Animated.View key={step} entering={NEXT_IN} style={styles.inner}>
         <View style={styles.head}>
           <Text style={styles.name} numberOfLines={1}>
             {exerciseName}
@@ -113,17 +112,14 @@ export function FocusSet({
         {unit === 'kg' ? <LoadedBar kg={warm.kg} /> : null}
 
         <View style={styles.actions}>
-          <Animated.View style={[styles.grow, { transform: [{ scale: press.scale }] }]}>
-            <Pressable
-              onPress={() => warmup.onChange(warmup.done + 1)}
-              onPressIn={press.onPressIn}
-              onPressOut={press.onPressOut}
-              accessibilityRole="button"
-              style={styles.done}
-            >
-              <Text style={styles.doneText}>Calentamiento hecho</Text>
-            </Pressable>
-          </Animated.View>
+          <PressScale
+            onPress={() => warmup.onChange(warmup.done + 1)}
+            accessibilityRole="button"
+            containerStyle={styles.grow}
+            style={styles.done}
+          >
+            <Text style={styles.doneText}>Calentamiento hecho</Text>
+          </PressScale>
           <Pressable
             onPress={() => warmup.onChange(warmup.sets.length)}
             accessibilityRole="button"
@@ -140,7 +136,7 @@ export function FocusSet({
 
   return (
     <View style={styles.block}>
-      <Animated.View style={[styles.inner, enter]}>
+      <Animated.View key={step} entering={NEXT_IN} style={styles.inner}>
       <View style={styles.head}>
         <Text style={styles.name} numberOfLines={1}>
           {exerciseName}
@@ -181,20 +177,17 @@ export function FocusSet({
       ) : null}
 
       <View style={styles.actions}>
-        <Animated.View style={[styles.grow, { transform: [{ scale: press.scale }] }]}>
-          <Pressable
-            onPress={hasTarget ? onDone : onReport}
-            onPressIn={press.onPressIn}
-            onPressOut={press.onPressOut}
-            accessibilityRole="button"
-            accessibilityLabel={
-              hasTarget ? `Marcar set ${setNumber} como hecho` : `Registrar el set ${setNumber}`
-            }
-            style={styles.done}
-          >
-            <Text style={styles.doneText}>{hasTarget ? 'Hecho' : 'Registrar set'}</Text>
-          </Pressable>
-        </Animated.View>
+        <PressScale
+          onPress={hasTarget ? onDone : onReport}
+          accessibilityRole="button"
+          accessibilityLabel={
+            hasTarget ? `Marcar set ${setNumber} como hecho` : `Registrar el set ${setNumber}`
+          }
+          containerStyle={styles.grow}
+          style={styles.done}
+        >
+          <Text style={styles.doneText}>{hasTarget ? 'Hecho' : 'Registrar set'}</Text>
+        </PressScale>
 
         {hasTarget ? (
           <Pressable

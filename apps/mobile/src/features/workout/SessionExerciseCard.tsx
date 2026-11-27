@@ -12,8 +12,8 @@
  */
 
 import { type ReactNode, memo } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { usePop } from '@/lib/motion';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 
 import type { SessionExerciseOut } from '@/api/types';
@@ -50,6 +50,8 @@ interface Props {
   nextPendingIndex: number | null;
   onToggle: (index: number) => void;
   onReport: (index: number) => void;
+  /** Deslizar un set a la izquierda: "no se hizo". */
+  onSkip: (index: number) => void;
   onHistory: () => void;
   /** El panel de la técnica del último set está abierto. */
   techniqueOpen: boolean;
@@ -78,6 +80,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
   nextPendingIndex,
   onToggle,
   onReport,
+  onSkip,
   onHistory,
   techniqueOpen,
   onTechnique,
@@ -85,7 +88,6 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
 }: Props) {
   const doneCount = sets.filter((s) => s.done || s.skipReason !== null).length;
   const allDone = doneCount === sets.length && sets.length > 0;
-  const badgePop = usePop(allDone, 1.3);
 
   const equipment = exercise.equipment ?? exercise.exercise?.equipment;
   const meta = [
@@ -134,7 +136,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
             <Ionicons name="time-outline" size={21} color={palette.n400} />
           </Pressable>
           <Animated.View
-            style={[styles.badge, allDone && styles.badgeDone, { transform: [{ scale: badgePop }] }]}
+            style={[styles.badge, allDone && styles.badgeDone]}
           >
             <Text style={[styles.badgeText, allDone && styles.badgeTextDone]}>
               {doneCount}/{sets.length}
@@ -204,6 +206,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
               // Marcar el set con técnica abre sus partes; desmarcarlo es como cualquier otro.
               onToggle={isTech && !s.done && s.skipReason === null ? onTechnique : () => onToggle(s.index)}
               onReport={() => onReport(s.index)}
+              onSkip={() => onSkip(s.index)}
             />
             {isTech && techniqueOpen && !s.done ? (
               <TechniquePanel
@@ -247,12 +250,16 @@ const styles = StyleSheet.create({
   meta: { color: color.textMuted, fontSize: 13 },
   iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   badge: {
+    // Al completar el ejercicio el contador se rellena: 200 ms de color, sin rebote.
+    transitionProperty: ['backgroundColor', 'borderColor'],
+    transitionDuration: '200ms',
     marginTop: 6,
     paddingHorizontal: space.sm,
     paddingVertical: 3,
     borderRadius: radius.chip,
     borderWidth: 1,
     borderColor: color.border,
+    backgroundColor: 'transparent',
   },
   badgeDone: { borderColor: color.accent, backgroundColor: color.bgSunken },
   badgeText: { color: color.textMuted, fontSize: 12, fontVariant: ['tabular-nums'] },

@@ -18,14 +18,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
   Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  Vibration,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -48,7 +46,9 @@ import { repsLabel } from '@/lib/prescription';
 import { joinParts, techniqueOf } from '@/lib/technique';
 import { warmupSets } from '@/lib/warmup';
 import { type SessionSummary, formatMinutes, sessionSummary } from '@/lib/summary';
-import { useEnter, usePop, usePressScale } from '@/lib/motion';
+import Animated, { FadeInDown, LayoutAnimationConfig } from 'react-native-reanimated';
+import { PressScale } from '@/components/PressScale';
+import { CARD_IN, EASE_OUT, SUMMARY_IN, haptic } from '@/lib/motion';
 import { useApp } from '@/stores/app';
 import { useSession } from '@/stores/session';
 import { useSync } from '@/stores/sync';
@@ -57,8 +57,13 @@ import { color, condensed, radius, space } from '@/theme/tokens';
 import { formatLoad, formatNumber } from '@/lib/units';
 
 const KEEP_AWAKE_TAG = 'sesion';
-/** Un toque corto: confirma el set sin que haga falta mirar la pantalla. */
-const TAP_MS = 30;
+/**
+ * Las filas del resumen entran escalonadas, después de la tarjeta. Fuera del
+ * componente: los builders no se rehacen en cada render.
+ */
+const SUMMARY_ROW_IN = Array.from({ length: 16 }, (_, i) =>
+  FadeInDown.duration(250).delay(180 + i * 40).easing(EASE_OUT),
+);
 
 export default function WorkoutScreen() {
   const isCoach = useApp((s) => s.role) === 'coach';
@@ -166,17 +171,30 @@ export default function WorkoutScreen() {
     }
     return { total, done, volumeKg, firstPending };
   }, [resolved]);
-  // El contador de la cabecera rebota con cada set registrado.
-  const progressPop = usePop(summary.done, 1.25);
+  /**
+   * La vibración de registrar un set, en el mismo instante que se marca: un
+   * toque si es un set más, uno de "logrado" si con él se completa el ejercicio.
+   * Desmarcar no vibra.
+   */
+  const resolvedRef = useRef(resolved);
+  resolvedRef.current = resolved;
+  const commitHaptic = useCallback((exerciseId: string, index: number) => {
+    const row = resolvedRef.current.find((r) => r.exercise.id === exerciseId);
+    const set = row?.sets.find((x) => x.index === index);
+    if (row === undefined || set === undefined || set.done) return;
+    const completes = row.sets.every((x) => x.index === index || x.done || x.skipReason !== null);
+    if (completes) haptic.success();
+    else haptic.commit();
+  }, []);
 
   const onToggle = useCallback(
     (exerciseId: string, restSeconds: number) =>
       (index: number, targetWeightKg: number, targetReps: number) => {
+        commitHaptic(exerciseId, index);
         void toggleSet(exerciseId, index, targetWeightKg, targetReps);
-        Vibration.vibrate(TAP_MS);
         if (restTimer) setRest({ seconds: restSeconds, key: `${exerciseId}:${index}` });
       },
-    [toggleSet, restTimer],
+    [toggleSet, restTimer, commitHaptic],
   );
 
   // La lista sigue al ejercicio en curso: al terminar uno, el siguiente sube
@@ -352,13 +370,13 @@ export default function WorkoutScreen() {
       }${formatLoad(Math.round(summary.volumeKg), unit)} de volumen`}
       trailing={
         <View style={styles.trailing}>
-          <Animated.Text
-            style={[styles.progress, { transform: [{ scale: progressPop }] }]}
+          <Text
+            style={styles.progress}
             accessibilityLabel={`${summary.done} de ${summary.total} sets`}
           >
             {summary.done}
             <Text style={styles.progressTotal}>/{summary.total}</Text>
-          </Animated.Text>
+          </Text>
           {dayRir != null ? (
             <Text style={styles.rir} accessibilityLabel={`Deja ${dayRir} repeticiones en reserva`}>
               {dayRir} RIR
@@ -426,7 +444,7 @@ export default function WorkoutScreen() {
                   done: warmDone[focus.exercise.id] ?? 0,
                   onChange: (done) => {
                     setWarmDone((w) => ({ ...w, [focus.exercise.id]: done }));
-                    Vibration.vibrate(TAP_MS);
+                    haptic.step();
                   },
                 }
               : undefined
@@ -466,6 +484,8 @@ export default function WorkoutScreen() {
           />
         }
       >
+        {/* Al abrir la sesión nada entra animado: solo lo que el atleta provoca. */}
+        <LayoutAnimationConfig skipEntering>
         {resolved.map(({ exercise, sets }) => {
           const group = groups.get(exercise.muscle) ?? [];
           const firstOfGroup = group[0]?.exercise.id === exercise.id;
@@ -519,6 +539,7 @@ export default function WorkoutScreen() {
                   );
                 }}
                 onReport={(index) => setDeviation({ exerciseId: exercise.id, index })}
+                onSkip={(index) => setDeviation({ exerciseId: exercise.id, index, skip: true })}
                 techniqueOpen={techniqueFor === exercise.id}
                 onTechnique={() =>
                   setTechniqueFor((open) => (open === exercise.id ? null : exercise.id))
@@ -527,6 +548,7 @@ export default function WorkoutScreen() {
                   const last = sets[sets.length - 1];
                   if (last === undefined) return;
                   const { reps, subSets } = joinParts(parts);
+                  commitHaptic(exercise.id, last.index);
                   void reportSet(exercise.id, last.index, {
                     weightKg: last.targetWeightKg,
                     reps,
@@ -534,7 +556,6 @@ export default function WorkoutScreen() {
                     subSets,
                   });
                   setTechniqueFor(null);
-                  Vibration.vibrate(TAP_MS);
                   if (restTimer) {
                     setRest({
                       seconds: restOverride ?? exercise.restSeconds,
@@ -552,6 +573,7 @@ export default function WorkoutScreen() {
               />
 
               {lastOfGroup && groupDone && !feedbackGiven ? (
+                <Animated.View entering={CARD_IN}>
                 <MuscleFeedback
                   muscle={muscleLabel(exercise.muscle)}
                   exercises={group.map((r) => ({
@@ -566,10 +588,12 @@ export default function WorkoutScreen() {
                     for (const [id, fb] of Object.entries(byExercise)) void saveFeedback(id, fb);
                   }}
                 />
+                </Animated.View>
               ) : null}
             </View>
           );
         })}
+        </LayoutAnimationConfig>
 
         {summary.total > 0 && summary.done === summary.total ? (
           <SessionDone
@@ -597,6 +621,7 @@ export default function WorkoutScreen() {
           if (deviation !== null) {
             const row = resolved.find((r) => r.exercise.id === deviation.exerciseId);
             const wasDone = row?.sets.find((x) => x.index === deviation.index)?.done ?? false;
+            commitHaptic(deviation.exerciseId, deviation.index);
             void reportSet(deviation.exerciseId, deviation.index, {
               weightKg,
               reps: String(reps),
@@ -606,7 +631,6 @@ export default function WorkoutScreen() {
             // pautado es el ÚNICO camino, y sin esto el descanso no arrancaba
             // nunca. Corregir un set que ya estaba hecho no lo relanza.
             if (!wasDone && row !== undefined) {
-              Vibration.vibrate(TAP_MS);
               if (restTimer) {
                 setRest({
                   seconds: restOverride ?? row.exercise.restSeconds,
@@ -615,7 +639,6 @@ export default function WorkoutScreen() {
               }
             }
           }
-          setDeviation(null);
         }}
         onSkip={(reason, wholeExercise) => {
           if (deviation !== null) {
@@ -624,16 +647,13 @@ export default function WorkoutScreen() {
             const indexes = wholeExercise
               ? (row?.sets ?? []).filter((x) => !x.done || x.index === deviation.index).map((x) => x.index)
               : [deviation.index];
+            haptic.skip();
             void skipSets(deviation.exerciseId, indexes, reason);
-            Vibration.vibrate(TAP_MS);
           }
-          setDeviation(null);
         }}
         onUnskip={() => {
           if (deviation !== null) void skipSets(deviation.exerciseId, [deviation.index], null);
-          setDeviation(null);
         }}
-        onReset={() => setDeviation(null)}
         onClose={() => setDeviation(null)}
       />
     </Screen>
@@ -660,13 +680,8 @@ function SessionDone({
   const [closing, setClosing] = useState(false);
   const [shown, setShown] = useState<SessionSummary | null>(null);
   const missing = items.some((i) => !i.feedback);
-  // La tarjeta de fin sube al aparecer; el resumen sube un poco más.
-  const enter = useEnter('fin', { y: 28 });
-  const summaryEnter = useEnter(shown === null ? null : 'resumen', { y: 48 });
-  const press = usePressScale();
-
   return (
-    <Animated.View style={[styles.doneBanner, enter]}>
+    <Animated.View entering={CARD_IN} style={styles.doneBanner}>
       <Text style={styles.doneTitle}>Entreno completo</Text>
       {items.map((i) => (
         <View key={i.id} style={styles.doneRow}>
@@ -684,11 +699,9 @@ function SessionDone({
           su tarjeta, arriba.
         </Text>
       ) : null}
-      <Animated.View style={{ transform: [{ scale: press.scale }] }}>
-      <Pressable
-        onPressIn={press.onPressIn}
-        onPressOut={press.onPressOut}
+      <PressScale
         onPress={() => {
+          haptic.success();
           setClosing(true);
           setShown(summary());
           // La recarga espera a que cierre el resumen: recargar ya desmontaría
@@ -697,19 +710,14 @@ function SessionDone({
         }}
         disabled={closing}
         accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.finish,
-          closing && { opacity: 0.5 },
-          pressed && !closing && { opacity: 0.7 },
-        ]}
+        style={[styles.finish, closing && { opacity: 0.5 }]}
       >
         <Text style={styles.finishText}>Terminar entreno</Text>
-      </Pressable>
-      </Animated.View>
+      </PressScale>
 
       <Modal visible={shown !== null} transparent animationType="fade" onRequestClose={() => void load()}>
         <View style={styles.sumBackdrop}>
-          <Animated.View style={[styles.sumCard, summaryEnter]}>
+          <Animated.View entering={SUMMARY_IN} style={styles.sumCard}>
             <Text style={styles.sumTitle}>Resumen del entreno</Text>
 
             <View style={styles.sumStats}>
@@ -727,26 +735,26 @@ function SessionDone({
 
             <Text style={styles.sumSection}>Series por músculo</Text>
             {shown !== null && shown.muscles.length > 0 ? (
-              shown.muscles.map((m) => (
-                <View key={m.muscle} style={styles.sumRow}>
+              shown.muscles.map((m, i) => (
+                <Animated.View
+                  key={m.muscle}
+                  entering={SUMMARY_ROW_IN[Math.min(i, SUMMARY_ROW_IN.length - 1)]}
+                  style={styles.sumRow}
+                >
                   <Text style={styles.sumMuscle}>{muscleLabel(m.muscle)}</Text>
                   <Text style={styles.sumSets}>
                     {m.sets} {m.sets === 1 ? 'serie' : 'series'}
                   </Text>
-                </View>
+                </Animated.View>
               ))
             ) : (
               <Text style={styles.sumNote}>Hoy solo hubo básicos.</Text>
             )}
             <Text style={styles.sumNote}>Los básicos no cuentan como series de ningún músculo.</Text>
 
-            <Pressable
-              onPress={() => void load()}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.sumClose, pressed && { opacity: 0.7 }]}
-            >
+            <PressScale onPress={() => void load()} accessibilityRole="button" style={styles.sumClose}>
               <Text style={styles.sumCloseText}>Listo</Text>
-            </Pressable>
+            </PressScale>
           </Animated.View>
         </View>
       </Modal>
