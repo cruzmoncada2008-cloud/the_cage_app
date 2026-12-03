@@ -32,10 +32,12 @@ import {
   readLastCachedSession,
   upsertSetLog,
 } from '@/db';
+import { unsentFor } from '@/lib/unsent';
 import {
   enqueueComplete,
   enqueueFeedback,
   enqueueSets,
+  unsentRows,
 } from '@/sync/queue';
 import { useSync } from '@/stores/sync';
 
@@ -63,6 +65,8 @@ interface WorkoutState {
   error: string | null;
   /** true si lo que se ve salió de la caché y no del servidor. */
   stale: boolean;
+  /** El entreno se terminó en este teléfono y su cierre sigue en la cola. */
+  savedOffline: boolean;
 
   /** Marcas locales, por `${sessionExerciseId}:${index}`. */
   marks: Record<string, LocalMark>;
@@ -104,31 +108,63 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
   loading: false,
   error: null,
   stale: false,
+  savedOffline: false,
   marks: {},
   feedbackDone: {},
 
   load: async (athleteId) => {
     set({ loading: true, error: null });
+    // La cola se lee ANTES de pedir al servidor: lo que salga de ella después
+    // de este punto ya estará en el servidor cuando responda.
+    const rows = await unsentRows().catch(() => []);
     try {
-      const { session, next, finished } = await currentSession(athleteId);
-      if (session !== null) await cacheSession(session.id, session);
-      set({ session, next, finished, stale: false, marks: {}, feedbackDone: {} });
-    } catch (error) {
-      // Sin red se abre lo último que se vio. Perder el entrenamiento por no
-      // tener cobertura sería el peor fallo posible de esta app.
-      const cached = await readLastCachedSession<SessionOut>();
+      let session: SessionOut | null;
+      try {
+        const res = await currentSession(athleteId);
+        session = res.session;
+        if (session !== null) await cacheSession(session.id, session);
+        set({ next: res.next, finished: res.finished, stale: false });
+      } catch (error) {
+        // Sin red se abre lo último que se vio. Perder el entrenamiento por no
+        // tener cobertura sería el peor fallo posible de esta app.
+        session = await readLastCachedSession<SessionOut>();
+        set({
+          // Sin red no se sabe qué toca: solo se puede retomar lo ya guardado.
+          next: null,
+          finished: false,
+          stale: session !== null,
+          error:
+            session !== null
+              ? null
+              : error instanceof ApiError && error.offline
+                ? 'Sin conexión y nada guardado todavía.'
+                : 'No se pudo cargar la sesión.',
+        });
+      }
+
+      // Lo hecho sin red se pinta encima: la caché (y el servidor, hasta que
+      // la cola suba) no lo tienen.
+      const unsent = session === null ? null : unsentFor(rows, session.id);
+      const marks: Record<string, LocalMark> = {};
+      for (const [k, s] of Object.entries(unsent?.sets ?? {})) {
+        marks[k] = {
+          done: s.done,
+          weightKg: s.weightKg,
+          reps: s.reps,
+          rpe: s.rpe,
+          subSets: s.subSets,
+          skipReason: s.skipReason ?? null,
+          loggedAt: s.loggedAt,
+        };
+      }
+      const savedOffline = unsent?.completed === true;
       set({
-        session: cached,
-        // Sin red no se sabe qué toca: solo se puede retomar lo ya guardado.
-        next: null,
-        finished: false,
-        stale: cached !== null,
-        error:
-          cached !== null
-            ? null
-            : error instanceof ApiError && error.offline
-              ? 'Sin conexión y nada guardado todavía.'
-              : 'No se pudo cargar la sesión.',
+        // Terminado aquí pero sin subir: no se reabre como si siguiera en curso.
+        session: savedOffline ? null : session,
+        savedOffline,
+        ...(savedOffline ? { next: null } : {}),
+        marks,
+        feedbackDone: unsent?.feedback ?? {},
       });
     } finally {
       set({ loading: false });
@@ -140,7 +176,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
     try {
       const session = await openNextSession();
       await cacheSession(session.id, session);
-      set({ session, next: null, stale: false, marks: {}, feedbackDone: {} });
+      set({ session, next: null, stale: false, savedOffline: false, marks: {}, feedbackDone: {} });
     } catch (error) {
       console.error('[cage] no se pudo abrir el dia:', error);
       set({

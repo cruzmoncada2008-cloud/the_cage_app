@@ -25,6 +25,7 @@ import { ApiError } from '@/api/client';
 import { completeSession, pushFeedback, pushSets } from '@/api/endpoints';
 import { openDb } from '@/db';
 import type { FeedbackIn, SetLogIn } from '@/api/types';
+import type { UnsentRow } from '@/lib/unsent';
 
 export type QueueKind = 'sets' | 'feedback' | 'complete';
 
@@ -42,9 +43,6 @@ export interface QueueItem {
   kind: QueueKind;
   attempts: number;
 }
-
-/** Tras este número de intentos fallidos se deja de reintentar. */
-export const MAX_ATTEMPTS = 8;
 
 /** Cuántas entradas se procesan por pasada. */
 const BATCH = 20;
@@ -153,21 +151,21 @@ export async function drain(): Promise<DrainResult> {
         const attempts = row.attempts + 1;
         const api = error instanceof ApiError ? error : null;
 
-        if (api !== null && !api.retryable) {
+        // Sin red, servidor caído, sesión caducada (401) o acceso vencido
+        // (402): el dato es bueno y se queda hasta que se pueda subir, sin
+        // límite de intentos. Antes se borraba tras 8 fallos, o sea tras ~15
+        // minutos sin cobertura: justo lo que esta cola existe para evitar.
+        const keep =
+          api !== null && (api.retryable || api.status === 401 || api.status === 402);
+
+        if (!keep) {
           // La petición está mal: reintentarla saldrá igual. Se descarta y se
           // deja constancia para poder investigarlo.
           await db.runAsync('DELETE FROM sync_queue WHERE id = ?', row.id);
           result.failed += 1;
           console.warn(
-            `[sync] descartada ${row.kind} #${row.id}: ${api.status} ${api.message}`,
+            `[sync] descartada ${row.kind} #${row.id}: ${api?.status ?? '-'} ${api?.message ?? String(error)}`,
           );
-          continue;
-        }
-
-        if (attempts >= MAX_ATTEMPTS) {
-          await db.runAsync('DELETE FROM sync_queue WHERE id = ?', row.id);
-          result.failed += 1;
-          console.warn(`[sync] agotados los intentos de ${row.kind} #${row.id}`);
           continue;
         }
 
@@ -181,12 +179,10 @@ export async function drain(): Promise<DrainResult> {
           row.id,
         );
 
-        if (api?.offline === true) {
-          // Sin red no tiene sentido intentar las siguientes: se para aquí y
-          // se conserva el orden de la cola.
-          result.offline = true;
-          break;
-        }
+        // Se para aquí: la siguiente entrada no puede adelantar a esta (el
+        // feedback no puede llegar antes que sus sets).
+        result.offline = api.offline;
+        break;
       }
     }
   } finally {
@@ -223,6 +219,15 @@ async function send(row: QueueRow): Promise<void> {
       return;
     }
   }
+}
+
+/** Todo lo que sigue sin subir, en orden de cola. */
+export async function unsentRows(): Promise<UnsentRow[]> {
+  const db = await openDb();
+  const rows = await db.getAllAsync<Pick<QueueRow, 'kind' | 'payload'>>(
+    'SELECT kind, payload FROM sync_queue ORDER BY id ASC',
+  );
+  return rows.map((r) => ({ kind: r.kind, payload: JSON.parse(r.payload) as unknown }));
 }
 
 export async function pending(): Promise<number> {

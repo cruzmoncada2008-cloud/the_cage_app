@@ -71,6 +71,7 @@ export default function WorkoutScreen() {
   const session = useWorkout((s) => s.session);
   const loading = useWorkout((s) => s.loading);
   const stale = useWorkout((s) => s.stale);
+  const savedOffline = useWorkout((s) => s.savedOffline);
   const error = useWorkout((s) => s.error);
   const marks = useWorkout((s) => s.marks);
   const feedbackDone = useWorkout((s) => s.feedbackDone);
@@ -244,6 +245,14 @@ export default function WorkoutScreen() {
               >
                 <Text style={styles.actionText}>EMPEZAR</Text>
               </Pressable>
+            </>
+          ) : !isCoach && savedOffline ? (
+            <>
+              <Ionicons name="cloud-upload-outline" size={30} color={color.accent} />
+              <Text style={styles.emptyTitle}>Entreno guardado</Text>
+              <Text style={styles.emptyBody}>
+                Está en el teléfono y se sube solo cuando haya conexión.
+              </Text>
             </>
           ) : !isCoach && finished ? (
             <>

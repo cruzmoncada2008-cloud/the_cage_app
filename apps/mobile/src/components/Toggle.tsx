@@ -46,7 +46,7 @@ export function Toggle({ value, onChange, label }: Props) {
 
 const TRANSITION = {
   transitionDuration: '150ms',
-  transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
+  transitionTimingFunction: 'ease-out', // Reanimated CSS: solo nombres predefinidos o cubicBezier(); el texto 'cubic-bezier(...)' revienta la pantalla.
 } as const;
 
 const styles = StyleSheet.create({

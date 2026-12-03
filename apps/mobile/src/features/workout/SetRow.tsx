@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     // `transform` para no pisar la transición de PressScale.
     transitionProperty: ['transform', 'backgroundColor', 'borderColor'],
     transitionDuration: '150ms',
-    transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    transitionTimingFunction: 'ease-out', // Reanimated CSS: solo nombres predefinidos o cubicBezier(); el texto 'cubic-bezier(...)' revienta la pantalla.
   },
   checkDone: { backgroundColor: color.done, borderColor: color.done },
   checkPending: { backgroundColor: 'transparent', borderColor: color.border },

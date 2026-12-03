@@ -144,6 +144,11 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <View style={styles.error}>
         <Text style={styles.errorTitle}>Esta pantalla no cargó</Text>
         <Text style={styles.errorBody}>Los sets que marcaste están guardados en el teléfono.</Text>
+        {/* El detalle, para poder mandarlo en una captura: sin él no hay forma
+            de saber qué falló en un teléfono sin cable. */}
+        <Text selectable style={styles.errorDetail} numberOfLines={6}>
+          {error.message}
+        </Text>
         <Pressable
           onPress={() => void retry()}
           accessibilityRole="button"
@@ -178,6 +183,7 @@ const styles = StyleSheet.create({
   },
   errorTitle: { color: color.text, fontSize: 20, fontWeight: '600' },
   errorBody: { color: color.textMuted, fontSize: 15, lineHeight: 21 },
+  errorDetail: { color: color.textFaint, fontSize: 12, lineHeight: 16 },
   retry: {
     backgroundColor: color.bone,
     minHeight: 48,
