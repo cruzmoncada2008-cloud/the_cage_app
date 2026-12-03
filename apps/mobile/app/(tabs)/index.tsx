@@ -111,6 +111,14 @@ export default function WorkoutScreen() {
     void load();
   }, [load]);
 
+  // "Entreno guardado" se quita solo cuando la cola sube algo. Se escucha
+  // lastSyncedAt y no `pending`: solo cambia si de verdad se envió algo, así
+  // recargar nunca se dispara a sí mismo.
+  const lastSyncedAt = useSync((s) => s.lastSyncedAt);
+  useEffect(() => {
+    if (lastSyncedAt !== null && useWorkout.getState().savedOffline) void load();
+  }, [lastSyncedAt, load]);
+
   // Entre series el móvil está en el suelo: con una sesión abierta la pantalla
   // no se apaga. Solo en esta pestaña; al salir de ella vuelve a lo normal.
   const sessionOpen = session !== null;
