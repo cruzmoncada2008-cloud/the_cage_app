@@ -60,6 +60,18 @@ export async function clearTokens(): Promise<void> {
   cachedUser = null;
   await SecureStore.deleteItemAsync(TOKENS_KEY);
   await SecureStore.deleteItemAsync(USER_KEY);
+  onCleared?.();
+}
+
+let onCleared: (() => void) | null = null;
+
+/**
+ * Avisa cuando la sesión se borra desde fuera de la pantalla, sobre todo al
+ * caducar el refresh token. Sin esto el perfil seguía en memoria: la app se
+ * quedaba "dentro", todo daba 401 y se pintaba como si no hubiera red.
+ */
+export function onTokensCleared(fn: () => void): void {
+  onCleared = fn;
 }
 
 export async function currentRole(): Promise<Role | null> {

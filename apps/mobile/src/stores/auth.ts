@@ -14,7 +14,7 @@ import { create } from 'zustand';
 
 import { ApiError } from '@/api/client';
 import { login as loginRequest, logout as logoutRequest, me } from '@/api/endpoints';
-import { getUser, saveUser } from '@/api/session';
+import { getUser, onTokensCleared, saveUser } from '@/api/session';
 import type { Role, UserOut } from '@/api/types';
 
 interface AuthState {
@@ -75,6 +75,10 @@ export const useAuth = create<AuthState>((set) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+// Refresh token caducado o revocado: se vuelve al login. La cola no se toca
+// (guarda los 401) y sube sola al volver a entrar.
+onTokensCleared(() => useAuth.setState({ user: null }));
 
 /** Refresca el perfil desde el servidor cuando hay red. Silencioso si no. */
 export async function refreshProfile(): Promise<void> {
