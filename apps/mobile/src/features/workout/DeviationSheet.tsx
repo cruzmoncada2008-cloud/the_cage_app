@@ -52,11 +52,25 @@ export interface DeviationTarget {
   targetReps: number | null;
   loggedWeightKg: number | null;
   loggedReps: string | null;
+  /** Básico: se ofrece apuntar el RIR/RPE del set. */
+  isBasic?: boolean;
+  /** RPE ya apuntado ("8.5"), si lo hay. */
+  loggedRpe?: string | null;
   /** Motivo si el set ya está marcado como no hecho. */
   skipReason: string | null;
   /** Abrir directamente en "no se hizo". */
   startSkip?: boolean;
 }
+
+/**
+ * Esfuerzo del set. Se guarda SIEMPRE como RPE (el campo que ya viaja al
+ * servidor): RIR n = RPE 10 − n. El atleta elige en qué escala piensa, porque
+ * su hoja usa las dos según la fase.
+ */
+const RIR_VALUES = [0, 1, 2, 3, 4, 5];
+const RPE_VALUES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+/** La escala elegida se recuerda mientras la app está abierta. */
+let lastScale: 'RIR' | 'RPE' = 'RIR';
 
 /** Atajos: rellenan el motivo, que se puede seguir editando. */
 const REASONS = ['Dolor o molestia', 'Sin tiempo', 'Máquina ocupada', 'Fatiga'];
@@ -64,7 +78,8 @@ const REASONS = ['Dolor o molestia', 'Sin tiempo', 'Máquina ocupada', 'Fatiga']
 interface Props {
   target: DeviationTarget | null;
   unit: Unit;
-  onSave: (weightKg: number, reps: number) => void;
+  /** `rpe` es null si no lo apuntó: es opcional. */
+  onSave: (weightKg: number, reps: number, rpe: string | null) => void;
   /** No se hizo: el motivo y si vale para todo lo que queda del ejercicio. */
   onSkip: (reason: string, wholeExercise: boolean) => void;
   /** Quita el "no se hizo": el set vuelve a pendiente. */
@@ -82,6 +97,8 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState('');
   const [whole, setWhole] = useState(false);
+  const [rpe, setRpe] = useState<number | null>(null);
+  const [scale, setScale] = useState<'RIR' | 'RPE'>(lastScale);
   // ── La hoja: posición, altura medida y arrastre ────────────────────────────
   // Cerrada = fuera de pantalla. `y` es lo único que mueve la hoja y el fondo:
   // con una animación de entrada aparte, las dos se peleaban al reabrir (el
@@ -173,6 +190,8 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
     setSkipping(target.skipReason !== null || target.startSkip === true);
     setReason(target.skipReason ?? '');
     setWhole(false);
+    const logged = Number.parseFloat(target.loggedRpe ?? '');
+    setRpe(Number.isFinite(logged) ? logged : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openKey, unit]);
 
@@ -200,7 +219,8 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
       shake();
       return;
     }
-    dismiss(() => onSave(kg, reps));
+    const effort = target.isBasic && rpe !== null ? String(rpe) : null;
+    dismiss(() => onSave(kg, reps, effort));
   }
 
   return (
@@ -379,6 +399,64 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
               </Text>
             ) : null}
 
+            {target?.isBasic ? (
+              <>
+                <View style={styles.effortHead}>
+                  <Text style={styles.fieldLabel}>Esfuerzo (opcional)</Text>
+                  <View style={styles.scaleToggle}>
+                    {(['RIR', 'RPE'] as const).map((s) => (
+                      <Pressable
+                        key={s}
+                        onPress={() => {
+                          setScale(s);
+                          lastScale = s;
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: scale === s }}
+                        style={[styles.scaleItem, scale === s && styles.chipOn]}
+                      >
+                        <Text style={[styles.chipText, scale === s && styles.chipTextOn]}>
+                          {s}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+                <View style={styles.chips}>
+                  {(scale === 'RIR' ? RIR_VALUES : RPE_VALUES).map((v) => {
+                    const asRpe = scale === 'RIR' ? 10 - v : v;
+                    const on = rpe === asRpe;
+                    return (
+                      <Pressable
+                        key={v}
+                        // Tocar el elegido lo quita: el campo es opcional.
+                        onPress={() => {
+                          setRpe(on ? null : asRpe);
+                          haptic.step();
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${scale} ${v}`}
+                        accessibilityState={{ selected: on }}
+                        style={({ pressed }) => [
+                          styles.chip,
+                          styles.effortChip,
+                          on && styles.chipOn,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text style={[styles.chipText, on && styles.chipTextOn]}>{v}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {rpe !== null ? (
+                  <Text style={styles.effortNote}>
+                    {scale === 'RIR' ? `= RPE ${rpe}` : `= RIR ${10 - rpe}`}
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
+
             <Pressable
               onPress={() => {
                 setSkipping(true);
@@ -538,6 +616,17 @@ const styles = StyleSheet.create({
   chipOn: { borderColor: color.accent, backgroundColor: color.rowHighlight },
   chipText: { color: color.textMuted, fontSize: 13 },
   chipTextOn: { color: color.text, fontWeight: '600' },
+  effortHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  scaleToggle: { flexDirection: 'row', gap: space.xs },
+  scaleItem: {
+    borderWidth: 1,
+    borderColor: color.border,
+    borderRadius: radius.chip,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  effortChip: { minWidth: 40, alignItems: 'center' },
+  effortNote: { color: color.textFaint, fontSize: 11.5, marginTop: space.xs },
   reason: { fontSize: 15, fontWeight: '400', minHeight: 72, textAlignVertical: 'top' },
   scope: { flexDirection: 'row', gap: space.xs, marginTop: space.md },
   scopeItem: { flex: 1, alignItems: 'center' },

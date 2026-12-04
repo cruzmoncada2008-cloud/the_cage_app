@@ -155,3 +155,52 @@ async def test_el_progreso_ajeno_es_404(client: AsyncClient, gente: dict) -> Non
         f"/api/v1/athletes/{gente['athleteId']}/progress", headers=gente["otro"]
     )
     assert r.status_code == 404
+
+
+def test_el_rpe_con_decimales_cuenta_y_sin_rpe_vale_el_rir_pautado() -> None:
+    from app.services.progress import rir_from
+
+    assert rir_from("7.5", 2) == 2.5
+    assert rir_from("8,5", 2) == 1.5
+    assert rir_from(None, 1) == 1
+    assert rir_from("", 3) == 3
+    assert rir_from("abc", 3) == 3
+    assert rir_from("0", 3) == 3  # fuera de escala: no es un RPE
+
+
+@pytest.mark.asyncio
+async def test_sin_rpe_usa_el_rir_pautado_de_esa_semana(
+    client: AsyncClient, gente: dict
+) -> None:
+    meso = (await _crear_meso(client, gente, [_accesorio(gente)], total_weeks=3)).json()
+    mex_id = meso["exercises"][0]["id"]
+    # S2 pautada a RIR 0; la base del ejercicio es RIR 2.
+    r = await client.put(
+        f"/api/v1/mesocycles/{meso['id']}/exercises/{mex_id}/prescription",
+        headers=gente["ca"],
+        json={"weekNumber": 2, "targetRir": 0},
+    )
+    assert r.status_code in (200, 204), r.text
+    s2 = (await _sesion(client, gente, meso["id"], semana=2)).json()
+    se = s2["exercises"][0]["id"]
+    await client.post(
+        f"/api/v1/sessions/{s2['id']}/sets",
+        headers=gente["aa"],
+        json={
+            "sets": [
+                {
+                    "clientId": str(uuid.uuid4()),
+                    "sessionExerciseId": se,
+                    "index": 0,
+                    "weightKg": 20.0,
+                    "reps": "10",
+                    "done": True,
+                }
+            ]
+        },
+    )
+    await client.post(f"/api/v1/sessions/{s2['id']}/complete", headers=gente["aa"])
+    p = (
+        await client.get(f"/api/v1/athletes/{gente['athleteId']}/progress", headers=gente["aa"])
+    ).json()
+    assert p["exercises"][0]["points"][0]["e1rmKg"] == round(estimate_e1rm(20, 10, 0), 1)

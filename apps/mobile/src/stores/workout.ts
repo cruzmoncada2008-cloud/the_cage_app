@@ -331,6 +331,7 @@ export function resolveSet(
     done: boolean;
     loggedWeightKg: number | null;
     loggedReps: string | null;
+    loggedRpe: string | null;
     loggedSubSets: string | null;
     skipReason: string | null;
     loggedAt: string | null;
@@ -339,6 +340,7 @@ export function resolveSet(
   done: boolean;
   loggedWeightKg: number | null;
   loggedReps: string | null;
+  loggedRpe: string | null;
   loggedSubSets: string | null;
   skipReason: string | null;
   loggedAt: string | null;
@@ -349,6 +351,7 @@ export function resolveSet(
     done: mark.done,
     loggedWeightKg: mark.weightKg,
     loggedReps: mark.reps,
+    loggedRpe: mark.rpe,
     loggedSubSets: mark.subSets,
     skipReason: mark.skipReason,
     loggedAt: mark.loggedAt,

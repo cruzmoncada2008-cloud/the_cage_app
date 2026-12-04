@@ -148,6 +148,7 @@ export default function WorkoutScreen() {
           done: s.done,
           loggedWeightKg: s.loggedWeightKg,
           loggedReps: s.loggedReps,
+          loggedRpe: s.loggedRpe ?? null,
           loggedSubSets: s.loggedSubSets ?? null,
           skipReason: s.skipReason ?? null,
           loggedAt: s.loggedAt ?? null,
@@ -373,6 +374,10 @@ export default function WorkoutScreen() {
             targetReps: s.targetReps ?? s.repLo ?? row.exercise.repLo ?? null,
             loggedWeightKg: s.loggedWeightKg,
             loggedReps: s.loggedReps,
+            // El esfuerzo solo se pide en los básicos: es donde se compite y
+            // donde el 1RM estimado tiene que ser fino.
+            isBasic: row.exercise.muscle === 'BASICOS',
+            loggedRpe: s.loggedRpe,
             skipReason: s.skipReason,
             startSkip: deviation.skip,
           };
@@ -642,7 +647,7 @@ export default function WorkoutScreen() {
       <DeviationSheet
         target={deviationTarget}
         unit={unit}
-        onSave={(weightKg, reps) => {
+        onSave={(weightKg, reps, rpe) => {
           if (deviation !== null) {
             const row = resolved.find((r) => r.exercise.id === deviation.exerciseId);
             const wasDone = row?.sets.find((x) => x.index === deviation.index)?.done ?? false;
@@ -650,7 +655,7 @@ export default function WorkoutScreen() {
             void reportSet(deviation.exerciseId, deviation.index, {
               weightKg,
               reps: String(reps),
-              rpe: null,
+              rpe,
             });
             // Registrar un set desde aquí también es terminarlo: sin peso
             // pautado es el ÚNICO camino, y sin esto el descanso no arrancaba

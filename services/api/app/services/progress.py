@@ -6,6 +6,10 @@ la misma sentadilla, y la curva tiene que seguir sin cortes al cambiar de fase.
 Solo cuentan sesiones CERRADAS y sets hechos de verdad: uno marcado como "no
 se hizo" no suma volumen ni fuerza. La fuerza es el e1RM con la formula del
 motor (`estimate_e1rm`), el mismo numero que usan las alertas del coach.
+
+El RIR de cada set: el RPE que apunto el atleta (con decimales: un 7.5 es
+RIR 2.5), o si no apunto nada, el RIR pautado de ESA semana. El de la semana
+1 no vale: en la S3 de un bloque el RIR suele ser otro.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.domain.alerts import estimate_e1rm
 from app.domain.schemas import MuscleGroup
@@ -28,7 +33,7 @@ from app.models import (
     SetLog,
     TrainingSession,
 )
-from app.services.planning import reps_of, rir_of
+from app.services.planning import reps_of, target_rir_for
 
 #: Semanas que se dibujan. Mas no cabe en la pantalla de un telefono.
 WEEKS_SHOWN = 16
@@ -47,7 +52,18 @@ class DoneSet:
     muscle: str
     weight_kg: float | None
     reps: int
-    rir: int
+    rir: float
+
+
+def rir_from(rpe: str | None, planned: int) -> float:
+    """RIR = 10 - RPE, con decimales. Sin RPE legible, el RIR pautado."""
+    try:
+        value = float((rpe or "").replace(",", "."))
+    except ValueError:
+        return planned
+    if not 1 <= value <= 10:
+        return planned
+    return 10 - value
 
 
 def build_progress(sets: list[DoneSet], today: date) -> dict:
@@ -151,6 +167,7 @@ async def done_sets(session: AsyncSession, athlete_id: uuid.UUID) -> list[DoneSe
             SetLog.done.is_(True),
             SetLog.skip_reason.is_(None),
         )
+        .options(selectinload(MesocycleExercise.prescriptions))
     )
     return [
         DoneSet(
@@ -161,8 +178,7 @@ async def done_sets(session: AsyncSession, athlete_id: uuid.UUID) -> list[DoneSe
             muscle=cat.muscle,
             weight_kg=log.weight_kg,
             reps=reps_of(log),
-            # Sin RPE apuntado se asume el RIR objetivo, como hace el motor.
-            rir=rir_of(log, mex.target_rir),
+            rir=rir_from(log.rpe, target_rir_for(mex, ts.week_number, ts.is_deload)),
         )
         for log, ts, mex, cat in found.all()
     ]

@@ -5,7 +5,8 @@
  * Tres preguntas, una forma cada una:
  *
  * - ¿Soy más fuerte? → línea del 1RM estimado de UN ejercicio, sesión a
- *   sesión, con la mejor marca y cuánto subió como número grande.
+ *   sesión, con la mejor marca y cuánto subió como número grande. Básicos y
+ *   accesorios van aparte: lo que se compite no se mezcla con un curl.
  * - ¿Entreno más? → barras por semana: series efectivas y tonelaje. Dos
  *   gráficas y no una con dos ejes: miden cosas de escala distinta.
  * - ¿Qué trabajo? → series por músculo de las últimas 4 semanas.
@@ -112,7 +113,16 @@ export function ProgressPanel({ athleteId }: { athleteId: string }) {
   return (
     <View style={styles.wrap}>
       <ThisWeek weeks={p.weeks} />
-      <Strength exercises={p.exercises} />
+      <Strength
+        title="Fuerza · básicos"
+        exercises={p.exercises.filter((e) => e.muscle === "BASICOS")}
+        empty="Sin básicos con peso todavía."
+      />
+      <Strength
+        title="Fuerza · accesorios"
+        exercises={p.exercises.filter((e) => e.muscle !== "BASICOS")}
+        empty="Sin accesorios con peso todavía."
+      />
       <WeeklyBars
         title="Series efectivas por semana"
         weeks={p.weeks}
@@ -178,7 +188,15 @@ function ThisWeek({ weeks }: { weeks: WeekVolumeOut[] }) {
 
 /* ── Fuerza: 1RM estimado de un ejercicio ─────────────────────────────────── */
 
-function Strength({ exercises }: { exercises: ExerciseProgressOut[] }) {
+function Strength({
+  title,
+  exercises,
+  empty,
+}: {
+  title: string;
+  exercises: ExerciseProgressOut[];
+  empty: string;
+}) {
   const unit = useSession((s) => s.unit);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const chosen =
@@ -186,12 +204,11 @@ function Strength({ exercises }: { exercises: ExerciseProgressOut[] }) {
 
   return (
     <View>
-      <Text style={styles.sectionLabel}>Fuerza · 1RM estimado</Text>
+      <Text style={styles.sectionLabel}>{title} · 1RM estimado</Text>
       {chosen === undefined ? (
         <View style={styles.card}>
           <Text style={styles.muted}>
-            Sin sets con peso todavía: la fuerza sale del peso y las reps de
-            cada set.
+            {empty} La fuerza sale del peso y las reps de cada set.
           </Text>
         </View>
       ) : (
