@@ -366,7 +366,9 @@ export default function WorkoutScreen() {
             exerciseName: row.exercise.name,
             index: s.index,
             targetWeightKg: s.targetWeightKg,
-            targetReps: s.targetReps,
+            // Sin peso pautado el set no trae reps; se parte del rango de la
+            // semana (lo que pinta la tarjeta) en vez de 0.
+            targetReps: s.targetReps ?? row.exercise.repLo ?? null,
             loggedWeightKg: s.loggedWeightKg,
             loggedReps: s.loggedReps,
             skipReason: s.skipReason,
