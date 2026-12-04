@@ -111,12 +111,13 @@ export default function WorkoutScreen() {
     void load();
   }, [load]);
 
-  // "Entreno guardado" se quita solo cuando la cola sube algo. Se escucha
-  // lastSyncedAt y no `pending`: solo cambia si de verdad se envió algo, así
-  // recargar nunca se dispara a sí mismo.
+  // Si la cola sube algo, volvió la red: se recarga para quitar "Sin conexión"
+  // y "Entreno guardado". Se escucha lastSyncedAt y no `pending`: solo cambia
+  // si de verdad se envió algo, así recargar nunca se dispara a sí mismo.
   const lastSyncedAt = useSync((s) => s.lastSyncedAt);
   useEffect(() => {
-    if (lastSyncedAt !== null && useWorkout.getState().savedOffline) void load();
+    const { savedOffline, stale } = useWorkout.getState();
+    if (lastSyncedAt !== null && (savedOffline || stale)) void load();
   }, [lastSyncedAt, load]);
 
   // Entre series el móvil está en el suelo: con una sesión abierta la pantalla
