@@ -140,6 +140,8 @@ export default function WorkoutScreen() {
         index: s.index,
         targetWeightKg: s.targetWeightKg,
         targetReps: s.targetReps,
+        repLo: s.repLo ?? null,
+        repHi: s.repHi ?? null,
         why: s.why,
         backoff: s.backoff,
         ...resolveSet(marks, exercise.id, s.index, {
@@ -368,7 +370,7 @@ export default function WorkoutScreen() {
             targetWeightKg: s.targetWeightKg,
             // Sin peso pautado el set no trae reps; se parte del rango de la
             // semana (lo que pinta la tarjeta) en vez de 0.
-            targetReps: s.targetReps ?? row.exercise.repLo ?? null,
+            targetReps: s.targetReps ?? s.repLo ?? row.exercise.repLo ?? null,
             loggedWeightKg: s.loggedWeightKg,
             loggedReps: s.loggedReps,
             skipReason: s.skipReason,
@@ -454,7 +456,10 @@ export default function WorkoutScreen() {
           targetReps={focus.set.targetReps}
           why={focus.set.why || focus.exercise.why}
           rir={focus.exercise.targetRir ?? null}
-          reps={repsLabel(focus.exercise.repLo, focus.exercise.repHi)}
+          reps={repsLabel(
+            focus.set.repLo ?? focus.exercise.repLo,
+            focus.set.repHi ?? focus.exercise.repHi,
+          )}
           barbell={focus.barbell}
           warmup={
             // Solo antes del primer set de un ejercicio con barra y peso pautado.

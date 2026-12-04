@@ -154,10 +154,16 @@ export function planSets(
   exercise: Exercise,
   plan: ExercisePlan,
   log: ReadonlyArray<SetLogEntry | undefined> = [],
+  /** Reps distintas por serie ("2x6 + 1x8"): `[lo, hi]` de cada una. */
+  setReps: ReadonlyArray<readonly [number, number]> | null = null,
 ): SetPlan[] {
+  const rangeOf = (i: number): readonly [number, number] =>
+    setReps?.[i] ?? [exercise.repLo, exercise.repHi];
+
   const out: SetPlan[] = [];
   let load = plan.loadKg;
-  let reps = clamp(firstSetReps(exercise, plan), exercise.repLo, exercise.repHi);
+  let [lo, hi] = rangeOf(0);
+  let reps = clamp(firstSetReps(exercise, plan), lo, hi);
 
   for (let i = 0; i < plan.sets; i++) {
     const entry: SetLogEntry = log[i] ?? { weightKg: null, reps: null, done: false };
@@ -166,6 +172,8 @@ export function planSets(
     if (i === 0) {
       why = plan.why;
     } else {
+      const [prevLo, prevHi] = rangeOf(i - 1);
+      [lo, hi] = rangeOf(i);
       const prevEntry = log[i - 1];
       const prevPlan = out[i - 1];
 
@@ -176,25 +184,34 @@ export function planSets(
           ? (prevPlan?.targetWeightKg ?? load)
           : prevWeight;
 
-        if (prevReps < exercise.repLo) {
+        if (prevReps < prevLo) {
           load = roundTo(
             Math.max(exercise.loadIncrementKg, base - exercise.loadIncrementKg),
             exercise.loadIncrementKg,
           );
-          reps = exercise.repLo;
-          why = REASONS.backOff(exercise.repLo);
-        } else if (prevReps > exercise.repHi) {
+          reps = lo;
+          why = REASONS.backOff(prevLo);
+        } else if (prevReps > prevHi) {
           load = roundTo(base + exercise.loadIncrementKg, exercise.loadIncrementKg);
-          reps = exercise.repHi;
+          reps = hi;
           why = REASONS.loadUp;
         } else {
           load = base;
-          reps = clamp(prevReps - 1, exercise.repLo, exercise.repHi);
+          reps = clamp(prevReps - 1, lo, hi);
           why = REASONS.fatigueDrop;
         }
       } else {
-        reps = clamp(reps - 1, exercise.repLo, exercise.repHi);
+        reps = clamp(reps - 1, lo, hi);
         why = REASONS.expectedDrop;
+      }
+
+      // La serie que pide más reps que la anterior baja un escalón de carga.
+      if (lo > prevLo) {
+        load = roundTo(
+          Math.max(exercise.loadIncrementKg, load - exercise.loadIncrementKg),
+          exercise.loadIncrementKg,
+        );
+        why = REASONS.moreReps(lo);
       }
     }
 

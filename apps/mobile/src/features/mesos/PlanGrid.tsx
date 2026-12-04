@@ -34,7 +34,15 @@ import { planGrid, setExerciseNote, setPrescription } from '@/api/endpoints';
 import type { PlanCellOut, PlanGridOut, PlanRowOut } from '@/api/types';
 import { Chip } from '@/components/Chip';
 import { dayHeading, groupByDay } from '@/lib/days';
-import { NO_BACKOFF, type ParsedLoad, parseBackoff, parseLoadInput } from '@/lib/loadInput';
+import {
+  NO_BACKOFF,
+  type ParsedLoad,
+  compactSetReps,
+  formatSetReps,
+  parseBackoff,
+  parseLoadInput,
+  parseSetReps,
+} from '@/lib/loadInput';
 import { useRemote } from '@/lib/remote';
 import { TECHNIQUES, TECHNIQUE_FIELDS, type Technique, techniqueTag } from '@/lib/technique';
 import { type Unit, formatNumber } from '@/lib/units';
@@ -214,7 +222,11 @@ export function PlanGrid({
                       <Value
                         wide
                         text={
-                          cell.repLo === cell.repHi ? `${cell.repLo}` : `${cell.repLo}–${cell.repHi}`
+                          cell.setReps
+                            ? compactSetReps(cell.setReps)
+                            : cell.repLo === cell.repHi
+                              ? `${cell.repLo}`
+                              : `${cell.repLo}–${cell.repHi}`
                         }
                         pinned={cell.repsOverridden}
                       />
@@ -452,6 +464,7 @@ function CellSheet({
   const [repLo, setRepLo] = useState(cell.repsOverridden ? String(cell.repLo) : '');
   const [repHi, setRepHi] = useState(cell.repsOverridden ? String(cell.repHi) : '');
   const [rir, setRir] = useState(cell.rirOverridden ? String(cell.targetRir) : '');
+  const [scheme, setScheme] = useState(cell.setReps ? formatSetReps(cell.setReps) : '');
   const [rest, setRest] = useState(String(cell.restSeconds));
   const isBasico = row.muscle === 'BASICOS';
   const [bSets, setBSets] = useState(cell.backoffSets == null ? '' : String(cell.backoffSets));
@@ -502,6 +515,12 @@ function CellSheet({
       return;
     }
 
+    const setReps = parseSetReps(scheme);
+    if (setReps === null) {
+      setError('Reps por serie: escríbelas como 2x6 + 1x8 + 1x10, o 6, 6, 8, 10.');
+      return;
+    }
+
     const parsed: ParsedLoad = parseLoadInput(load, unit);
     if (parsed.kind === 'invalid') {
       setError(parsed.reason);
@@ -526,6 +545,8 @@ function CellSheet({
         repLo: lo,
         repHi: hi,
         targetRir: numberOrNull(rir),
+        // Vacío con esquema antes = quitarlo en esta semana ([]); si no había, null.
+        setReps: setReps.length > 0 ? setReps : cell.setReps ? [] : null,
         restSeconds: numberOrNull(rest) ?? cell.restSeconds,
         technique: tech,
         techniqueRounds: rounds,
@@ -589,6 +610,18 @@ function CellSheet({
 
             <Text style={styles.hintFaint}>
               El descanso siempre lo pautas tú: no tiene modo automático.
+            </Text>
+
+            <Field
+              label="Reps por serie (opcional)"
+              value={scheme}
+              onChange={setScheme}
+              auto="2x6 + 1x8 + 1x10"
+              keyboardType="default"
+            />
+            <Text style={styles.hintFaint}>
+              Para series con reps distintas. Si lo llenas, manda sobre sets y reps; con
+              carga, la serie que pide más reps baja un escalón.
             </Text>
 
             {isBasico ? (
@@ -701,11 +734,13 @@ function Field({
   value,
   onChange,
   auto,
+  keyboardType = 'numeric',
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   auto: string;
+  keyboardType?: 'numeric' | 'default';
 }) {
   return (
     <View style={styles.field}>
@@ -716,7 +751,7 @@ function Field({
         onChangeText={onChange}
         placeholder={auto}
         placeholderTextColor={color.textFaint}
-        keyboardType="numeric"
+        keyboardType={keyboardType}
         selectTextOnFocus
         accessibilityLabel={label}
       />

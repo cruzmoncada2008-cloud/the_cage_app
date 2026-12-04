@@ -59,6 +59,7 @@ from app.services.planning import (
     last_performance,
     rep_range_for,
     rest_seconds_for,
+    set_reps_for,
     sets_for,
     target_rir_for,
     to_domain_exercise,
@@ -411,6 +412,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
             )
         )
         mex = mex_found.scalar_one()
+        scheme = set_reps_for(mex, ts.week_number)
 
         if se.planned_load_kg is None:
             # Se congelo sin ningun peso: no hay motor que ejecutar ni
@@ -440,7 +442,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
                     policy_version=se.policy_version,
                     why=se.why,
                     exercise=None,
-                    sets=_blank_sets(se) + _backoff_out(se),
+                    sets=_blank_sets(se, scheme) + _backoff_out(se),
                 )
             )
             continue
@@ -466,7 +468,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
         )
         # El plan sale de la fila, NO se vuelve a pedir al motor.
         plan = _frozen_plan(se, exercise)
-        planned = sets_for(exercise, plan, _top_logs(se))
+        planned = sets_for(exercise, plan, _top_logs(se), scheme)
         logs = {log.idx: log for log in se.set_logs}
 
         out.append(
@@ -503,6 +505,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
                         logged_sub_sets=s.logged_sub_sets,
                         skip_reason=logs[s.index].skip_reason if s.index in logs else None,
                         logged_at=logs[s.index].logged_at if s.index in logs else None,
+                        **_scheme_range(scheme, s.index),
                     )
                     for s in planned
                 ]
@@ -564,7 +567,17 @@ def _backoff_out(se: SessionExercise) -> list[PlannedSetOut]:
     return out
 
 
-def _blank_sets(se: SessionExercise) -> list[PlannedSetOut]:
+def _scheme_range(scheme: list[tuple[int, int]] | None, index: int) -> dict:
+    """El rango de esa serie si el coach pauto reps por serie; si no, nada."""
+    if scheme is None or index >= len(scheme):
+        return {}
+    lo, hi = scheme[index]
+    return {"rep_lo": lo, "rep_hi": hi}
+
+
+def _blank_sets(
+    se: SessionExercise, scheme: list[tuple[int, int]] | None = None
+) -> list[PlannedSetOut]:
     """Las series de un ejercicio sin ningun peso, con lo ya registrado."""
     by_index = {log.idx: log for log in _top_logs(se)}
     size = max(max(by_index) + 1, se.planned_sets) if by_index else se.planned_sets
@@ -585,6 +598,7 @@ def _blank_sets(se: SessionExercise) -> list[PlannedSetOut]:
                 done=bool(log.done) if log is not None else False,
                 skip_reason=log.skip_reason if log is not None else None,
                 logged_at=log.logged_at if log is not None else None,
+                **_scheme_range(scheme, i),
             )
         )
     return out

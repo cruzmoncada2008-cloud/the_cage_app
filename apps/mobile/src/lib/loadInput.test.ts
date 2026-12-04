@@ -1,5 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { NO_BACKOFF, parseBackoff, parseLoadInput, parseRepsRange } from './loadInput';
+import {
+  NO_BACKOFF,
+  compactSetReps,
+  formatSetReps,
+  parseBackoff,
+  parseLoadInput,
+  parseRepsRange,
+  parseSetReps,
+} from './loadInput';
+
+describe('parseSetReps', () => {
+  const dominadas = [[6, 6], [6, 6], [8, 8], [10, 10]];
+
+  it('lee el esquema como lo escribe el coach, o como lista', () => {
+    expect(parseSetReps('2x6+ 1x8 + 1x10')).toEqual(dominadas);
+    expect(parseSetReps('2×6 + 1×8 + 1×10')).toEqual(dominadas);
+    expect(parseSetReps('6, 6, 8, 10')).toEqual(dominadas);
+    expect(parseSetReps('1x6-8 + 1x8-10')).toEqual([[6, 8], [8, 10]]);
+  });
+
+  it('vacío es sin esquema; lo que no se entiende, null', () => {
+    expect(parseSetReps('  ')).toEqual([]);
+    expect(parseSetReps('1x10 + 1xAMRAP')).toBeNull();
+    expect(parseSetReps('8-6')).toBeNull();
+    expect(parseSetReps('21x5')).toBeNull();
+  });
+
+  it('formatea agrupando y vuelve a leer lo mismo', () => {
+    expect(formatSetReps(dominadas as [number, number][])).toBe('2x6 + 1x8 + 1x10');
+    expect(parseSetReps(formatSetReps([[6, 8], [8, 10]]))).toEqual([[6, 8], [8, 10]]);
+    expect(compactSetReps(dominadas as [number, number][])).toBe('6·6·8·10');
+  });
+});
 
 describe('parseLoadInput', () => {
   it('vacío es "empty", no un error', () => {

@@ -65,6 +65,46 @@ export function parseRepsRange(raw: string): { lo: number; hi: number } | null {
   return ok(lo) && ok(hi) && hi >= lo ? { lo, hi } : null;
 }
 
+/** `[lo, hi]` de cada serie, cuando el coach no las pauta todas iguales. */
+export type SetReps = [number, number][];
+
+/**
+ * Reps por serie como las escribe el coach: "2x6 + 1x8 + 1x10", o una lista
+ * "6, 6, 8, 10" / "6-8, 8-10". Vacío = [] (sin esquema). null = inválido.
+ */
+export function parseSetReps(raw: string): SetReps | null {
+  const text = raw.trim();
+  if (text === '') return [];
+  const out: SetReps = [];
+  const terms = text.includes('+') || /[x×]/i.test(text) ? text.split('+') : text.split(/[,;·]/);
+  for (const term of terms) {
+    const m = /^\s*(?:(\d+)\s*[x×]\s*)?(.+?)\s*$/i.exec(term);
+    const range = m ? parseRepsRange(m[2] ?? '') : null;
+    const n = m?.[1] === undefined ? 1 : Number(m[1]);
+    if (range === null || n < 1) return null;
+    for (let i = 0; i < n; i++) out.push([range.lo, range.hi]);
+  }
+  return out.length <= 20 ? out : null;
+}
+
+const rangeText = ([lo, hi]: [number, number]) => (lo === hi ? `${lo}` : `${lo}-${hi}`);
+
+/** "2x6 + 1x8 + 1x10": las series iguales seguidas se agrupan, como las escribe el coach. */
+export function formatSetReps(sets: SetReps): string {
+  const groups: { n: number; r: [number, number] }[] = [];
+  for (const r of sets) {
+    const last = groups[groups.length - 1];
+    if (last && last.r[0] === r[0] && last.r[1] === r[1]) last.n += 1;
+    else groups.push({ n: 1, r });
+  }
+  return groups.map((g) => `${g.n}x${rangeText(g.r)}`).join(' + ');
+}
+
+/** "6·6·8·10": para una celda estrecha. */
+export function compactSetReps(sets: SetReps): string {
+  return sets.map(rangeText).join('·');
+}
+
 export interface Backoff {
   backoffSets: number | null;
   backoffReps: number | null;

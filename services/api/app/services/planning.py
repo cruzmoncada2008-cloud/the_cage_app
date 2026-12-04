@@ -190,13 +190,13 @@ def effective_prescription(
     """
     base = mex.base_prescription
     if week_number is None:
-        return base
+        return _with_scheme(base)
 
     week = mex.prescription_for(week_number)
     if week is None:
-        return base
+        return _with_scheme(base)
     if base is None:
-        return week
+        return _with_scheme(week)
 
     week_sets_load = week.load_kg is not None or week.load_percent is not None
     load_kg = week.load_kg if week_sets_load else base.load_kg
@@ -207,7 +207,7 @@ def effective_prescription(
     # La tecnica, igual: su tipo, rondas y cantidad solo tienen sentido juntos.
     technique = week if week.technique is not None else base
 
-    return Prescription(
+    return _with_scheme(Prescription(
         mesocycle_exercise_id=mex.id,
         week_number=week_number,
         sets=week.sets if week.sets is not None else base.sets,
@@ -224,7 +224,46 @@ def effective_prescription(
         technique=technique.technique,
         technique_rounds=technique.technique_rounds,
         technique_amount=technique.technique_amount,
+        # NULL hereda; `[]` es "esta semana sin esquema" y tambien gana.
+        set_reps=week.set_reps if week.set_reps is not None else base.set_reps,
+    ))
+
+
+def set_reps_of(p: Prescription | None) -> list[tuple[int, int]] | None:
+    """El esquema de reps por serie, o None si todas las series van igual."""
+    if p is None or not p.set_reps:
+        return None
+    return [(int(lo), int(hi)) for lo, hi in p.set_reps]
+
+
+def set_reps_for(mex: MesocycleExercise, week_number: int) -> list[tuple[int, int]] | None:
+    return set_reps_of(effective_prescription(mex, week_number))
+
+
+_COPIED = (
+    "week_number", "sets", "load_kg", "load_percent", "rep_lo", "rep_hi", "target_rir",
+    "rest_seconds", "backoff_sets", "backoff_reps", "backoff_load_kg",
+    "backoff_load_percent", "technique", "technique_rounds", "technique_amount", "set_reps",
+)
+
+
+def _with_scheme(p: Prescription | None) -> Prescription | None:
+    """Con esquema por serie, los sets y el rango salen de el.
+
+    Asi todo lo que lee `sets`/`rep_*` (la tabla, la sesion congelada, el
+    motor) cuenta lo mismo que el esquema sin saber que existe. Se devuelve
+    una copia suelta: tocar la fila la escribiria en la base.
+    """
+    scheme = set_reps_of(p)
+    if p is None or scheme is None:
+        return p
+    fields = {f: getattr(p, f) for f in _COPIED}
+    fields.update(
+        sets=len(scheme),
+        rep_lo=min(lo for lo, _ in scheme),
+        rep_hi=max(hi for _, hi in scheme),
     )
+    return Prescription(mesocycle_exercise_id=p.mesocycle_exercise_id, **fields)
 
 
 def apply_prescription(
@@ -403,7 +442,12 @@ def rest_seconds_for(mex: MesocycleExercise, week_number: int | None = None) -> 
     return p.rest_seconds if p is not None else DEFAULT_REST_SECONDS
 
 
-def sets_for(exercise: Exercise, plan: ExercisePlan, logs: list[SetLog]) -> list[SetPlan]:
+def sets_for(
+    exercise: Exercise,
+    plan: ExercisePlan,
+    logs: list[SetLog],
+    set_reps: list[tuple[int, int]] | None = None,
+) -> list[SetPlan]:
     """Objetivo set a set, recalculado con lo que el atleta ya registro hoy."""
     by_index: dict[int, SetLog] = {log.idx: log for log in logs}
     size = max(max(by_index) + 1, plan.sets) if by_index else plan.sets
@@ -422,7 +466,7 @@ def sets_for(exercise: Exercise, plan: ExercisePlan, logs: list[SetLog]) -> list
             if log is not None
             else None
         )
-    return plan_sets(exercise, plan, log_entries)
+    return plan_sets(exercise, plan, log_entries, set_reps)
 
 
 # ── Proyeccion del bloque entero ─────────────────────────────────────────────
@@ -534,6 +578,7 @@ def project_grid(
                 "needs_one_rm": needs_one_rm,
                 "rep_lo": rep_lo,
                 "rep_hi": rep_hi,
+                "set_reps": set_reps_of(p),
                 "target_rir": target_rir,
                 "rest_seconds": rest_seconds_for(mex, week),
                 "sets_overridden": p is not None and p.sets is not None,

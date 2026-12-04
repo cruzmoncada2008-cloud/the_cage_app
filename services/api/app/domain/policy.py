@@ -76,6 +76,10 @@ class Reasons:
     def added_set(reason: str) -> str:
         return f"set añadido: {reason}"
 
+    @staticmethod
+    def more_reps(rep_lo: int) -> str:
+        return f"baja un escalón: esta serie pide {rep_lo}+ reps"
+
 
 #: Notas de volumen. Signo menos Unicode, igual que en TypeScript.
 SET_NOTE_ADD: Final[str] = "+1 set"

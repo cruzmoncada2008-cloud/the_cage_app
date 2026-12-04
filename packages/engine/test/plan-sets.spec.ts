@@ -174,3 +174,28 @@ describe('planSets · eco del registro del atleta', () => {
     expect(sets[1]!.done).toBe(false);
   });
 });
+
+describe('planSets · reps distintas por serie (2x6 + 1x8 + 1x10)', () => {
+  const ex = lab();
+  const plan = { ...planExercise(ex, Aggressiveness.Medium), sets: 4 };
+  const scheme = [[6, 6], [6, 6], [8, 8], [10, 10]] as const;
+
+  it('cada serie usa su rango y la que pide más reps baja un escalón', () => {
+    const sets = planSets(ex, plan, [], scheme);
+    expect(sets.map((s) => s.targetReps)).toEqual([6, 6, 8, 10]);
+    expect(sets.map((s) => s.targetWeightKg)).toEqual([
+      plan.loadKg,
+      plan.loadKg,
+      plan.loadKg - 5,
+      plan.loadKg - 10,
+    ]);
+    expect(sets[2]!.why).toBe('baja un escalón: esta serie pide 8+ reps');
+  });
+
+  it('el back-off mira el rango de la serie anterior, no el del ejercicio', () => {
+    // 6 reps en la primera: dentro de su rango (6), aunque bajo el 8 del ejercicio.
+    const sets = planSets(ex, plan, [done(plan.loadKg, '6')], scheme);
+    expect(sets[1]!.targetWeightKg).toBe(plan.loadKg);
+    expect(sets[1]!.why).toBe('misma carga, −1 rep por fatiga acumulada');
+  });
+});

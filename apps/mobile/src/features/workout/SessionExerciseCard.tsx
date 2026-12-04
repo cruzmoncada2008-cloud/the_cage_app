@@ -29,6 +29,9 @@ interface ResolvedSet {
   index: number;
   targetWeightKg: number | null;
   targetReps: number | null;
+  /** Rango de esta serie si el coach pautó reps por serie. */
+  repLo?: number | null;
+  repHi?: number | null;
   why: string;
   loggedWeightKg: number | null;
   loggedReps: string | null;
@@ -192,7 +195,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
               unit={unit}
               targetWeightKg={s.targetWeightKg}
               targetReps={s.targetReps}
-              repsHint={repsLabel(exercise.repLo, exercise.repHi)}
+              repsHint={repsLabel(s.repLo ?? exercise.repLo, s.repHi ?? exercise.repHi)}
               skipReason={s.skipReason}
               why={s.why}
               loggedWeightKg={s.loggedWeightKg}

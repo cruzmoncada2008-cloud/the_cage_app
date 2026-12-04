@@ -285,11 +285,18 @@ class PrescriptionIn(BackoffIn, TechniqueIn):
     rep_hi: int | None = Field(default=None, ge=1, le=100)
     target_rir: int | None = Field(default=None, ge=0, le=10)
     rest_seconds: int = Field(default=150, gt=0, le=900)
+    #: Reps de cada serie, `[lo, hi]` por serie ("2x6 + 1x8" = [[6,6],[6,6],
+    #: [8,8]]). Con esquema, `sets` y el rango salen de el. null = hereda el de
+    #: la base; `[]` = esta semana sin esquema.
+    set_reps: list[tuple[int, int]] | None = Field(default=None, max_length=20)
 
     @model_validator(mode="after")
     def _carga_o_porcentaje(self) -> PrescriptionIn:
         if self.load_kg is not None and self.load_percent is not None:
             raise ValueError("Fija la carga en kilos o en porcentaje del 1RM, no los dos")
+        for lo, hi in self.set_reps or []:
+            if not 1 <= lo <= hi <= 100:
+                raise ValueError("Cada serie va de 1 a 100 reps, con el tope >= el suelo")
         return self
 
 
@@ -386,6 +393,10 @@ class PlannedSetOut(ApiModel):
     skip_reason: str | None = None
     #: Cuando lo marco el atleta: con esto se estima cuanto duro la sesion.
     logged_at: datetime | None = None
+    #: Rango de ESTA serie cuando el coach pauto reps distintas por serie
+    #: ("2x6 + 1x8"). null = vale el rango del ejercicio.
+    rep_lo: int | None = None
+    rep_hi: int | None = None
 
 
 class SessionExerciseOut(ApiModel):
@@ -706,6 +717,8 @@ class PlanCellOut(ApiModel):
     needs_one_rm: bool
     rep_lo: int
     rep_hi: int
+    #: Reps de cada serie si el coach no las pauto iguales. null = todas igual.
+    set_reps: list[tuple[int, int]] | None = None
     target_rir: int
     rest_seconds: int
 

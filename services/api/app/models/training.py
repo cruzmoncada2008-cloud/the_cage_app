@@ -32,6 +32,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -462,6 +463,13 @@ class Prescription(Base, TimestampMixin):
     rest_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, default=DEFAULT_REST_SECONDS
     )
+
+    #: Reps de cada serie, para cuando no son todas iguales ("2x6 + 1x8 +
+    #: 1x10"): una lista de `[lo, hi]`, una por serie. Con esquema, los sets
+    #: son su longitud y el rango, su minimo y su maximo (ver
+    #: `effective_prescription`). NULL = hereda el de la base; `[]` = esta
+    #: semana sin esquema aunque la base lo tenga.
+    set_reps: Mapped[list[list[int]] | None] = mapped_column(JSON, nullable=True)
 
     #: Back-offs detras del top set (solo basicos). Con back-off, `sets`,
     #: `rep_*` y la carga de arriba describen el TOP set; estos, las series

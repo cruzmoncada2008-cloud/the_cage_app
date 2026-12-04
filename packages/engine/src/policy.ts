@@ -61,6 +61,7 @@ export const REASONS = {
   fatigueDrop: 'misma carga, −1 rep por fatiga acumulada',
   expectedDrop: 'caída esperada de ~1 rep',
   addedSet: (reason: string) => `set añadido: ${reason}`,
+  moreReps: (repLo: number) => `baja un escalón: esta serie pide ${repLo}+ reps`,
 } as const;
 
 /** Separador entre motivos acumulados dentro de un mismo plan. */

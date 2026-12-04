@@ -149,6 +149,7 @@ def plan_sets(
     exercise: Exercise,
     plan: ExercisePlan,
     log: Sequence[SetLogEntry | None] = (),
+    set_reps: Sequence[tuple[int, int]] | None = None,
 ) -> list[SetPlan]:
     """Reparte el plan semanal set a set, con lo que el atleta ya registró hoy.
 
@@ -158,10 +159,21 @@ def plan_sets(
     - Superó el tope del rango → sube un incremento.
     - Quedó dentro → misma carga, una rep menos por fatiga.
     - No está registrado → se asume caída de ~1 rep.
+
+    Con `set_reps` (el coach pautó reps distintas por serie, "2x6 + 1x8"),
+    cada serie usa su rango en vez del del ejercicio, y la que pide más reps
+    que la anterior baja un incremento de carga.
     """
+
+    def range_of(i: int) -> tuple[int, int]:
+        if set_reps is not None and i < len(set_reps):
+            return set_reps[i]
+        return exercise.rep_lo, exercise.rep_hi
+
     out: list[SetPlan] = []
     load = plan.load_kg
-    reps = clamp_int(first_set_reps(exercise, plan), exercise.rep_lo, exercise.rep_hi)
+    lo, hi = range_of(0)
+    reps = clamp_int(first_set_reps(exercise, plan), lo, hi)
 
     for i in range(plan.sets):
         entry = log[i] if i < len(log) and log[i] is not None else SetLogEntry()
@@ -170,6 +182,8 @@ def plan_sets(
         if i == 0:
             why = plan.why
         else:
+            prev_lo, prev_hi = range_of(i - 1)
+            lo, hi = range_of(i)
             prev_entry = log[i - 1] if i - 1 < len(log) else None
             prev_plan = out[i - 1] if i - 1 < len(out) else None
 
@@ -183,27 +197,34 @@ def plan_sets(
                 else:
                     base = load
 
-                if prev_reps < exercise.rep_lo:
+                if prev_reps < prev_lo:
                     load = round_to(
                         max(exercise.load_increment_kg, base - exercise.load_increment_kg),
                         exercise.load_increment_kg,
                     )
-                    reps = exercise.rep_lo
-                    why = Reasons.back_off(exercise.rep_lo)
-                elif prev_reps > exercise.rep_hi:
+                    reps = lo
+                    why = Reasons.back_off(prev_lo)
+                elif prev_reps > prev_hi:
                     load = round_to(
                         base + exercise.load_increment_kg,
                         exercise.load_increment_kg,
                     )
-                    reps = exercise.rep_hi
+                    reps = hi
                     why = Reasons.LOAD_UP
                 else:
                     load = base
-                    reps = clamp_int(prev_reps - 1, exercise.rep_lo, exercise.rep_hi)
+                    reps = clamp_int(prev_reps - 1, lo, hi)
                     why = Reasons.FATIGUE_DROP
             else:
-                reps = clamp_int(reps - 1, exercise.rep_lo, exercise.rep_hi)
+                reps = clamp_int(reps - 1, lo, hi)
                 why = Reasons.EXPECTED_DROP
+
+            if lo > prev_lo:
+                load = round_to(
+                    max(exercise.load_increment_kg, load - exercise.load_increment_kg),
+                    exercise.load_increment_kg,
+                )
+                why = Reasons.more_reps(lo)
 
         # El último set, cuando lo añadió el feedback, explica por qué existe.
         if i == plan.sets - 1 and plan.set_note == SET_NOTE_ADD:

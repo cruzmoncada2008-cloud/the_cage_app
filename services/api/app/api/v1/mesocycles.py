@@ -136,6 +136,7 @@ def _to_prescription_out(
         rep_hi=p.rep_hi,
         target_rir=p.target_rir,
         rest_seconds=p.rest_seconds,
+        set_reps=[(lo, hi) for lo, hi in p.set_reps] if p.set_reps is not None else None,
         one_rm_kg=mark.value_kg if mark is not None else None,
         needs_one_rm=p.load_percent is not None and mark is None,
         backoff_sets=p.backoff_sets,
@@ -588,6 +589,12 @@ async def set_prescription(
     p.load_percent = body.load_percent
     p.rep_lo = body.rep_lo
     p.rep_hi = body.rep_hi
+    p.set_reps = [[lo, hi] for lo, hi in body.set_reps] if body.set_reps is not None else None
+    if body.set_reps:
+        # La fila cuenta lo mismo que su esquema, por si alguien la lee sin el.
+        p.sets = len(body.set_reps)
+        p.rep_lo = min(lo for lo, _ in body.set_reps)
+        p.rep_hi = max(hi for _, hi in body.set_reps)
     p.target_rir = body.target_rir
     p.rest_seconds = body.rest_seconds
     p.backoff_sets = body.backoff_sets

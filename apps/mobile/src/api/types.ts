@@ -84,6 +84,8 @@ export interface PrescriptionIn extends BackoffIn, TechniqueIn {
   repHi: number | null;
   targetRir: number | null;
   restSeconds: number;
+  /** `[lo, hi]` de cada serie ("2x6 + 1x8"). null = hereda; [] = sin esquema. */
+  setReps?: [number, number][] | null;
 }
 
 export interface PrescriptionOut {
@@ -96,6 +98,7 @@ export interface PrescriptionOut {
   repHi: number | null;
   targetRir: number | null;
   restSeconds: number;
+  setReps?: [number, number][] | null;
   /** La marca usada para resolver el porcentaje, o null si no aplica. */
   oneRmKg: number | null;
   /** True si hay `loadPercent` pero el atleta no tiene marca todavía. */
@@ -222,6 +225,9 @@ export interface PlannedSetOut {
   skipReason?: string | null;
   /** ISO 8601: cuándo lo marcó el atleta. */
   loggedAt?: string | null;
+  /** Rango de ESTA serie si el coach pautó reps distintas por serie. */
+  repLo?: number | null;
+  repHi?: number | null;
 }
 
 export interface SessionExerciseOut {
@@ -413,6 +419,8 @@ export interface PlanCellOut {
   needsOneRm: boolean;
   repLo: number;
   repHi: number;
+  /** Reps de cada serie si no van todas iguales. null = todas igual. */
+  setReps?: [number, number][] | null;
   targetRir: number;
   restSeconds: number;
   /** Back-off de la semana. null = sin back-off. */
