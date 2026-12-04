@@ -804,6 +804,48 @@ class OneRepMaxIn(ApiModel):
     note: str | None = Field(default=None, max_length=200)
 
 
+class ProgressPointOut(ApiModel):
+    """El mejor set de una sesion en un ejercicio."""
+
+    day: date
+    e1rm_kg: float
+    weight_kg: float
+    reps: int
+
+
+class ExerciseProgressOut(ApiModel):
+    exercise_id: uuid.UUID
+    name: str
+    muscle: str
+    #: De la sesion mas antigua a la mas nueva.
+    points: list[ProgressPointOut]
+    best_e1rm_kg: float
+
+
+class WeekVolumeOut(ApiModel):
+    #: El lunes de esa semana.
+    week_start: date
+    #: Sets hechos de verdad (los "no se hizo" no cuentan).
+    hard_sets: int
+    tonnage_kg: int
+    sessions: int
+
+
+class MuscleSetsOut(ApiModel):
+    muscle: str
+    sets: int
+
+
+class ProgressOut(ApiModel):
+    """Cuanto ha mejorado el atleta, en todos sus bloques."""
+
+    exercises: list[ExerciseProgressOut]
+    #: Las ultimas semanas, sin huecos: una semana sin entrenar sale en 0.
+    weeks: list[WeekVolumeOut]
+    #: Series por musculo de las ultimas 4 semanas, sin basicos.
+    muscles: list[MuscleSetsOut]
+
+
 class OneRepMaxOut(ApiModel):
     id: uuid.UUID
     exercise_id: uuid.UUID

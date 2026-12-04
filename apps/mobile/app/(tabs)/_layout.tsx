@@ -57,6 +57,17 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="progress"
+        options={{
+          // El coach lo ve en la ficha de cada atleta, no como pestaña propia.
+          title: 'Progreso',
+          href: isCoach ? null : '/progress',
+          tabBarIcon: ({ color: c, size, focused }) => (
+            <TabIcon name="stats-chart-outline" color={c} size={size} focused={focused} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="exercises"
         options={{
           title: 'Ejercicios',

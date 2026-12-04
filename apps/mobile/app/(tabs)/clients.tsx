@@ -33,6 +33,7 @@ import type {
   SessionStatus,
 } from '@/api/types';
 import { Screen } from '@/components/Screen';
+import { ProgressPanel } from '@/features/progress/ProgressPanel';
 import { RecordsPanel } from '@/features/records/RecordsPanel';
 import { useRemote } from '@/lib/remote';
 import { color, palette, radius, space } from '@/theme/tokens';
@@ -326,6 +327,8 @@ function ClientDetail({ id, onBack }: { id: string; onBack: () => void }) {
         ) : null}
 
         <RecordsPanel athleteId={id} canEdit />
+
+        <ProgressPanel athleteId={id} />
 
         <Text style={styles.sectionLabel}>Últimas sesiones</Text>
 

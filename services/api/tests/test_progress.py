@@ -1,0 +1,157 @@
+"""Progreso del atleta: fuerza (e1RM), volumen por semana y series por musculo."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient
+
+from app.domain.alerts import estimate_e1rm
+from app.services.progress import DoneSet, build_progress
+from tests.test_api_auth import auth, link, login, register
+from tests.test_api_carga_opcional import _accesorio, _crear_meso, _sesion
+
+HOY = date(2026, 12, 4)  # viernes
+BANCA = uuid.uuid4()
+CURL = uuid.uuid4()
+
+
+def _set(day: date, weight: float | None, reps: int, rir: int = 2, **kw) -> DoneSet:
+    base = {
+        "session_id": uuid.uuid5(uuid.NAMESPACE_DNS, day.isoformat()),
+        "day": day,
+        "exercise_id": BANCA,
+        "exercise_name": "Press banca 2ct",
+        "muscle": "BASICOS",
+        "weight_kg": weight,
+        "reps": reps,
+        "rir": rir,
+    }
+    base.update(kw)
+    return DoneSet(**base)
+
+
+def test_la_fuerza_es_el_mejor_e1rm_de_cada_sesion() -> None:
+    sets = [
+        _set(date(2026, 11, 20), 80, 8),
+        _set(date(2026, 11, 20), 85, 6),
+        _set(date(2026, 11, 27), 90, 5),
+    ]
+    banca = build_progress(sets, HOY)["exercises"][0]
+    assert [p["day"] for p in banca["points"]] == [date(2026, 11, 20), date(2026, 11, 27)]
+    mejor_dia_1 = max(estimate_e1rm(80, 8, 2), estimate_e1rm(85, 6, 2))
+    assert banca["points"][0]["e1rm_kg"] == round(mejor_dia_1, 1)
+    assert banca["best_e1rm_kg"] == round(estimate_e1rm(90, 5, 2), 1)
+
+
+def test_sin_peso_no_hay_fuerza_pero_si_volumen() -> None:
+    p = build_progress([_set(date(2026, 12, 1), None, 10)], HOY)
+    assert p["exercises"] == []
+    assert p["weeks"][-1]["hard_sets"] == 1
+    assert p["weeks"][-1]["tonnage_kg"] == 0
+
+
+def test_las_semanas_sin_entrenar_salen_en_cero() -> None:
+    sets = [_set(date(2026, 11, 17), 100, 5), _set(date(2026, 12, 2), 100, 3)]
+    weeks = build_progress(sets, HOY)["weeks"]
+    assert [w["week_start"] for w in weeks] == [
+        date(2026, 11, 16),
+        date(2026, 11, 23),
+        date(2026, 11, 30),
+    ]
+    assert [w["hard_sets"] for w in weeks] == [1, 0, 1]
+    assert [w["tonnage_kg"] for w in weeks] == [500, 0, 300]
+
+
+def test_series_por_musculo_sin_basicos_y_solo_las_ultimas_4_semanas() -> None:
+    curl = {"exercise_id": CURL, "exercise_name": "Curl", "muscle": "BICEPS"}
+    sets = [
+        _set(date(2026, 12, 1), 100, 5),
+        _set(date(2026, 12, 1), 20, 10, **curl),
+        _set(date(2026, 12, 2), 20, 10, **curl),
+        _set(date(2026, 10, 1), 20, 10, **curl),  # fuera de la ventana
+    ]
+    assert build_progress(sets, HOY)["muscles"] == [{"muscle": "BICEPS", "sets": 2}]
+
+
+# ── Endpoint ──────────────────────────────────────────────────────────────────
+
+
+@pytest_asyncio.fixture
+async def gente(client: AsyncClient, admin: dict) -> dict:
+    coach_mail, _ = await register(client, admin, "coach")
+    atleta_mail, atleta = await register(client, admin, "athlete")
+    otro_mail, _ = await register(client, admin, "athlete")
+    ca = auth(await login(client, coach_mail))
+    await link(client, admin, ca, atleta_mail)
+    cat = await client.post(
+        "/api/v1/exercises",
+        headers=ca,
+        json={
+            "name": "Curl biceps",
+            "muscle": "BICEPS",
+            "equipment": "Mancuerna",
+            "repLo": 8,
+            "repHi": 12,
+            "targetRir": 2,
+            "loadIncrementKg": 2.5,
+        },
+    )
+    return {
+        "ca": ca,
+        "aa": auth(await login(client, atleta_mail)),
+        "otro": auth(await login(client, otro_mail)),
+        "athleteId": atleta["id"],
+        "catalogId": cat.json()["id"],
+    }
+
+
+@pytest.mark.asyncio
+async def test_el_progreso_sale_de_las_sesiones_cerradas(
+    client: AsyncClient, gente: dict
+) -> None:
+    meso = (await _crear_meso(client, gente, [_accesorio(gente)])).json()
+    s1 = (await _sesion(client, gente, meso["id"], semana=1)).json()
+    se = s1["exercises"][0]["id"]
+
+    def set_(i: int, **extra: object) -> dict:
+        return {"clientId": str(uuid.uuid4()), "sessionExerciseId": se, "index": i, **extra}
+
+    r = await client.post(
+        f"/api/v1/sessions/{s1['id']}/sets",
+        headers=gente["aa"],
+        json={
+            "sets": [
+                set_(0, weightKg=20.0, reps="10", done=True),
+                set_(1, weightKg=22.5, reps="8", done=True),
+                set_(2, done=False, skipReason="Sin tiempo"),
+            ]
+        },
+    )
+    assert r.status_code == 200, r.text
+    url = f"/api/v1/athletes/{gente['athleteId']}/progress"
+
+    abierta = (await client.get(url, headers=gente["aa"])).json()
+    assert abierta == {"exercises": [], "weeks": [], "muscles": []}
+
+    await client.post(f"/api/v1/sessions/{s1['id']}/complete", headers=gente["aa"])
+    p = (await client.get(url, headers=gente["aa"])).json()
+    assert p["weeks"][-1]["hardSets"] == 2  # el "no se hizo" no cuenta
+    assert p["weeks"][-1]["tonnageKg"] == round(20 * 10 + 22.5 * 8)
+    assert p["muscles"] == [{"muscle": "BICEPS", "sets": 2}]
+    assert p["exercises"][0]["name"] == "Curl biceps"
+    assert len(p["exercises"][0]["points"]) == 1
+
+    coach = await client.get(url, headers=gente["ca"])
+    assert coach.status_code == 200 and coach.json() == p
+
+
+@pytest.mark.asyncio
+async def test_el_progreso_ajeno_es_404(client: AsyncClient, gente: dict) -> None:
+    r = await client.get(
+        f"/api/v1/athletes/{gente['athleteId']}/progress", headers=gente["otro"]
+    )
+    assert r.status_code == 404

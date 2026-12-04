@@ -493,6 +493,41 @@ export interface OneRepMaxIn {
   note: string | null;
 }
 
+/** El mejor set de una sesión en un ejercicio. */
+export interface ProgressPointOut {
+  /** YYYY-MM-DD */
+  day: string;
+  e1rmKg: number;
+  weightKg: number;
+  reps: number;
+}
+
+export interface ExerciseProgressOut {
+  exerciseId: string;
+  name: string;
+  muscle: string;
+  /** De la sesión más antigua a la más nueva. */
+  points: ProgressPointOut[];
+  bestE1rmKg: number;
+}
+
+export interface WeekVolumeOut {
+  /** El lunes de esa semana, YYYY-MM-DD. */
+  weekStart: string;
+  /** Sets hechos de verdad: los "no se hizo" no cuentan. */
+  hardSets: number;
+  tonnageKg: number;
+  sessions: number;
+}
+
+export interface ProgressOut {
+  exercises: ExerciseProgressOut[];
+  /** Las últimas semanas sin huecos: una semana sin entrenar sale en 0. */
+  weeks: WeekVolumeOut[];
+  /** Series por músculo de las últimas 4 semanas, sin básicos. */
+  muscles: { muscle: string; sets: number }[];
+}
+
 export interface OneRepMaxOut {
   id: string;
   exerciseId: string;

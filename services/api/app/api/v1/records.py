@@ -18,6 +18,7 @@ exactamente lo que se espera al deshacer un dedazo.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -29,8 +30,9 @@ from app.api.deps import (
     SessionDep,
     coach_leads_athlete,
 )
-from app.api.dto import OneRepMaxIn, OneRepMaxOut
+from app.api.dto import OneRepMaxIn, OneRepMaxOut, ProgressOut
 from app.models import ExerciseCatalog, OneRepMax, User, UserRole
+from app.services.progress import build_progress, done_sets
 from app.services.records import current_marks
 
 router = APIRouter(prefix="/athletes", tags=["marcas"])
@@ -85,6 +87,18 @@ def _to_out(row: OneRepMax, catalog: ExerciseCatalog, current: bool) -> OneRepMa
         note=row.note,
         current=current,
     )
+
+
+@router.get("/{athlete_id}/progress", response_model=ProgressOut)
+async def progress(athlete_id: uuid.UUID, session: SessionDep, user: ActiveUser) -> ProgressOut:
+    """Fuerza, volumen y reparto por musculo. Lo ven el atleta y su coach.
+
+    Vive aqui y no en el panel del coach porque tiene los mismos permisos que
+    las marcas: el atleta tambien mira su progreso.
+    """
+    await _readable_athlete(session, user, athlete_id)
+    sets = await done_sets(session, athlete_id)
+    return ProgressOut.model_validate(build_progress(sets, datetime.now(UTC).date()))
 
 
 @router.get("/{athlete_id}/records", response_model=list[OneRepMaxOut])

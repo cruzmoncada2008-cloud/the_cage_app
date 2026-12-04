@@ -20,6 +20,7 @@ import type {
   MesocycleSummaryOut,
   OneRepMaxIn,
   OneRepMaxOut,
+  ProgressOut,
   PlanGridOut,
   PrescriptionIn,
   PrescriptionOut,
@@ -211,6 +212,13 @@ export async function completeSession(sessionId: string): Promise<SessionOut> {
   return request<SessionOut>(`/sessions/${sessionId}/complete`, {
     method: 'POST',
   });
+}
+
+// ── Progreso ────────────────────────────────────────────────────────────────
+
+/** Fuerza, volumen y series por músculo. Lo leen el atleta y su coach. */
+export async function getProgress(athleteId: string): Promise<ProgressOut> {
+  return request<ProgressOut>(`/athletes/${athleteId}/progress`);
 }
 
 // ── Marcas de fuerza (1RM) ──────────────────────────────────────────────────
