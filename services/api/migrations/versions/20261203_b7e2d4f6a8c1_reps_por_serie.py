@@ -65,7 +65,9 @@ def upgrade() -> None:
         sa.column("mesocycle_id", sa.Uuid),
         sa.column("note", sa.Text),
     )
-    meso = sa.table("mesocycles", sa.column("id", sa.Uuid), sa.column("total_weeks", sa.Integer))
+    meso = sa.table(
+        "mesocycles", sa.column("id", sa.Uuid), sa.column("total_weeks", sa.Integer)
+    )
     pres = sa.table(
         "prescriptions",
         sa.column("id", sa.Uuid),

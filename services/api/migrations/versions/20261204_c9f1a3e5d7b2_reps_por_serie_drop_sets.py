@@ -64,7 +64,9 @@ def upgrade() -> None:
         sa.column("mesocycle_id", sa.Uuid),
         sa.column("note", sa.Text),
     )
-    meso = sa.table("mesocycles", sa.column("id", sa.Uuid), sa.column("total_weeks", sa.Integer))
+    meso = sa.table(
+        "mesocycles", sa.column("id", sa.Uuid), sa.column("total_weeks", sa.Integer)
+    )
     pres = sa.table(
         "prescriptions",
         sa.column("id", sa.Uuid),
@@ -86,8 +88,9 @@ def upgrade() -> None:
         rows = {
             r.week_number: r
             for r in bind.execute(
-                sa.select(pres.c.id, pres.c.week_number, pres.c.rest_seconds, pres.c.set_reps)
-                .where(pres.c.mesocycle_exercise_id == mex_id)
+                sa.select(
+                    pres.c.id, pres.c.week_number, pres.c.rest_seconds, pres.c.set_reps
+                ).where(pres.c.mesocycle_exercise_id == mex_id)
             )
         }
         for week in old.keys() | new.keys():
