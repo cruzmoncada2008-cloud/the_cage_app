@@ -14,8 +14,9 @@
  * (el set se marca y el descanso arranca) mientras la hoja baja.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
+  Dimensions,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -27,8 +28,6 @@ import {
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
-  FadeIn,
-  SlideInDown,
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
@@ -75,8 +74,6 @@ interface Props {
 }
 
 // Fuera del componente: un builder dentro del render se reconstruye cada vez.
-const SHEET_IN = SlideInDown.duration(300).easing(EASE_SHEET);
-const BACKDROP_IN = FadeIn.duration(250);
 
 export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose }: Props) {
   const [weightText, setWeightText] = useState('');
@@ -86,7 +83,10 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
   const [reason, setReason] = useState('');
   const [whole, setWhole] = useState(false);
   // ── La hoja: posición, altura medida y arrastre ────────────────────────────
-  const y = useSharedValue(0);
+  // Cerrada = fuera de pantalla. `y` es lo único que mueve la hoja y el fondo:
+  // con una animación de entrada aparte, las dos se peleaban al reabrir (el
+  // fondo parpadeaba y la hoja se quedaba abajo hasta saltar de golpe).
+  const y = useSharedValue(Dimensions.get('window').height);
   const startY = useSharedValue(0);
   const height = useSharedValue(600);
   const shakeX = useSharedValue(0);
@@ -165,7 +165,6 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
 
   useEffect(() => {
     if (!target) return;
-    y.set(0);
     const startKg = target.loggedWeightKg ?? target.targetWeightKg;
     const startReps = parseInt(target.loggedReps ?? '', 10);
     setWeightText(startKg === null ? '' : formatNumber(startKg, unit));
@@ -176,6 +175,12 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
     setWhole(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openKey, unit]);
+
+  // Antes de pintar, no en useEffect: si el hilo de JS va cargado, el efecto
+  // llega tarde y la hoja se queda escondida un instante.
+  useLayoutEffect(() => {
+    if (openKey !== null) y.set(withTiming(0, { duration: 300, easing: EASE_SHEET }));
+  }, [openKey, y]);
 
   function saveSkip() {
     const r = reason.trim();
@@ -203,7 +208,6 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
       {/* En Android un Modal es otra ventana: los gestos necesitan su propia raíz. */}
       <GestureHandlerRootView style={styles.lift}>
       <Animated.View
-        entering={BACKDROP_IN}
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
       />
@@ -213,7 +217,6 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
 
         <GestureDetector gesture={pan}>
         <Animated.View
-          entering={SHEET_IN}
           onLayout={(e) => height.set(e.nativeEvent.layout.height)}
           style={[styles.sheet, sheetStyle]}
         >

@@ -29,7 +29,7 @@ import { Screen } from '@/components/Screen';
 import { Chip } from '@/components/Chip';
 import { Toggle } from '@/components/Toggle';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { PressScale } from '@/components/PressScale';
 import { CARD_IN, EASE_OUT, haptic } from '@/lib/motion';
 import { RecordsPanel } from '@/features/records/RecordsPanel';
@@ -369,20 +369,20 @@ function RestAlarm() {
 }
 
 /**
- * Muestra u oculta su contenido con un fundido corto. No anima la altura
- * (eso recoloca la pantalla en cada frame): el contenido entra y sale.
+ * Muestra su contenido con un fundido corto y lo quita de golpe. No anima la
+ * altura (eso recoloca la pantalla en cada frame). Sin fundido de salida: lo
+ * de abajo sube al instante y se montaba encima de lo que se desvanecía.
  */
 function Reveal({ open, children }: { open: boolean; children: React.ReactNode }) {
   if (!open) return null;
   return (
-    <Animated.View entering={REVEAL_IN} exiting={REVEAL_OUT}>
+    <Animated.View entering={REVEAL_IN}>
       {children}
     </Animated.View>
   );
 }
 
 const REVEAL_IN = FadeIn.duration(200).easing(EASE_OUT);
-const REVEAL_OUT = FadeOut.duration(150).easing(EASE_OUT);
 
 /**
  * Qué versión está corriendo este teléfono.
