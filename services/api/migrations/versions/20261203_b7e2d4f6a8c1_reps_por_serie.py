@@ -29,7 +29,9 @@ depends_on: str | Sequence[str] | None = None
 
 DEFAULT_REST_SECONDS = 150
 
-_TERM = r"(\d+)\s*[x×X]\s*(\d+)(?:\s*[-–]\s*(\d+))?"
+# Un termino "2x10-12". Lo que le sigue como "+10+10" (sin "x") son las
+# bajadas de un drop set de esa misma serie, no series nuevas.
+_TERM = r"(\d+)\s*[x×X]\s*(\d+)(?:\s*[-–]\s*(\d+))?(?!\d)(?:\s*\+\s*\d+(?![\d\s]*[x×X]))*"
 # Dos o mas terminos unidos por "+", y que no siga otro "+" (un "1xAMRAP"
 # detras dejaria el esquema a medias: mejor no tocarlo).
 _EXPR = re.compile(rf"(?:\bS(\d+)\s*:\s*)?({_TERM}(?:\s*\+\s*{_TERM})+)(?!\s*\+)")

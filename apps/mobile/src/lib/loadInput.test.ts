@@ -17,6 +17,8 @@ describe('parseSetReps', () => {
     expect(parseSetReps('2×6 + 1×8 + 1×10')).toEqual(dominadas);
     expect(parseSetReps('6, 6, 8, 10')).toEqual(dominadas);
     expect(parseSetReps('1x6-8 + 1x8-10')).toEqual([[6, 8], [8, 10]]);
+    // Drop set: las bajadas son de la misma serie.
+    expect(parseSetReps('2x10-12 + 1x10+10+10')).toEqual([[10, 12], [10, 12], [10, 10]]);
   });
 
   it('vacío es sin esquema; lo que no se entiende, null', () => {

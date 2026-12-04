@@ -76,8 +76,12 @@ export function parseSetReps(raw: string): SetReps | null {
   const text = raw.trim();
   if (text === '') return [];
   const out: SetReps = [];
-  const terms = text.includes('+') || /[x×]/i.test(text) ? text.split('+') : text.split(/[,;·]/);
+  const byPlus = text.includes('+') || /[x×]/i.test(text);
+  const terms = byPlus ? text.split('+') : text.split(/[,;·]/);
   for (const term of terms) {
+    // "1x10+10+10": tras una serie, un número suelto es una bajada de su drop
+    // set (la técnica va aparte), no una serie nueva.
+    if (byPlus && out.length > 0 && /^\s*\d+\s*$/.test(term)) continue;
     const m = /^\s*(?:(\d+)\s*[x×]\s*)?(.+?)\s*$/i.exec(term);
     const range = m ? parseRepsRange(m[2] ?? '') : null;
     const n = m?.[1] === undefined ? 1 : Number(m[1]);

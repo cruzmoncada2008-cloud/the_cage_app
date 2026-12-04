@@ -33,6 +33,11 @@ def test_la_migracion_lee_el_esquema_de_la_nota() -> None:
         None: [[6, 8], [8, 10]]
     }
     assert parse("S1: 3×8 + 1×10 · S2: 4×8") == {1: [[8, 8]] * 3 + [[10, 10]]}
+    # Drop set: "+10+10" son las bajadas de la ultima serie, no series de 1 rep.
+    assert parse("S1: 2×10-12 + 1×10+10+10 · S4: 3×10-12 + 1×10+10+10.") == {
+        1: [[10, 12], [10, 12], [10, 10]],
+        4: [[10, 12]] * 3 + [[10, 10]],
+    }
     # Un solo termino ya lo cuentan sets y rango; a medias, mejor no tocarlo.
     assert parse("Series×reps — S1: 3×8-10 · S2: 4×8-10") == {}
     assert parse("1x10 + 1xAMRAP") == {}
