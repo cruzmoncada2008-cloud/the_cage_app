@@ -359,6 +359,8 @@ class MesocycleOut(ApiModel):
     goal: str
     status: str
     days_per_week: int
+    #: La ultima semana es el deload. False en los bloques de un programa por fases.
+    final_deload: bool
     days: list[MesocycleDayOut]
     exercises: list[MesocycleExerciseOut]
 
@@ -586,6 +588,8 @@ class AthleteSummaryOut(ApiModel):
     mesocycle_name: str | None
     current_week: int | None
     total_weeks: int | None
+    #: La ultima semana del bloque es el deload.
+    final_deload: bool = True
     #: Progreso del bloque, 0-100.
     progress: int
     #: Sesiones completadas / generadas, 0-100. None si no hay ninguna.

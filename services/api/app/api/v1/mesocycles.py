@@ -163,6 +163,7 @@ async def _to_out(session: SessionDep, meso: Mesocycle) -> MesocycleOut:
         goal=meso.goal,
         status=meso.status,
         days_per_week=meso.days_per_week,
+        final_deload=meso.final_deload,
         days=[MesocycleDayOut(day_number=d.day_number, name=d.name) for d in meso.days],
         exercises=[
             MesocycleExerciseOut(
@@ -426,6 +427,7 @@ async def plan_grid(meso: ReadableMeso, session: SessionDep) -> PlanGridOut:
             aggressiveness,
             meso.total_weeks,
             one_rm_kg=mark.value_kg if mark is not None else None,
+            final_deload=meso.final_deload,
         )
 
         rows.append(

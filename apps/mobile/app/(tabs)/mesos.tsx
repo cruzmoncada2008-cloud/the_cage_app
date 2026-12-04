@@ -306,7 +306,11 @@ function MesoDetail({ id, onBack }: { id: string; onBack: (() => void) | null })
   return (
     <Screen
       title={meso.name.toUpperCase()}
-      subtitle={`${meso.totalWeeks - 1} semanas + deload · semana ${current + 1} en curso`}
+      subtitle={`${
+        meso.finalDeload
+          ? `${meso.totalWeeks - 1} semanas + deload`
+          : `${meso.totalWeeks} ${meso.totalWeeks === 1 ? 'semana' : 'semanas'}`
+      } · semana ${current + 1} en curso`}
       leading={back}
     >
       <ScrollView
@@ -351,7 +355,7 @@ function MesoDetail({ id, onBack }: { id: string; onBack: (() => void) | null })
 
         {isCoach && tab === 'proyeccion' ? (
           <>
-        <VolumeChart weeks={weeklyVolume} currentIndex={current} />
+        <VolumeChart weeks={weeklyVolume} currentIndex={current} deload={meso.finalDeload} />
 
         <Text style={styles.sectionLabel}>Progresión por ejercicio</Text>
 

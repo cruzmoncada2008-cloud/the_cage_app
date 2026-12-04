@@ -112,6 +112,40 @@ async def next_up(session: AsyncSession, meso: Mesocycle) -> NextUp | None:
     return None
 
 
+async def finish_if_done(session: AsyncSession, meso: Mesocycle) -> None:
+    """Si el bloque ya no tiene dias por hacer y hay otro en cola, pasa a ese.
+
+    Los bloques en DRAFT son la cola del atleta: un programa por fases
+    (fuerza base, volumen, peaking...) se deja programado entero y cada fase
+    empieza sola al terminar la anterior, sin que nadie tenga que activarla.
+    Arranca el DRAFT mas antiguo: es el orden en que se programaron. Sin cola
+    no se toca nada y el atleta ve su bloque terminado, como siempre. No hace
+    commit: lo hace el endpoint.
+    """
+    if meso.status != MesocycleStatus.ACTIVE:
+        return
+    found = await session.execute(
+        select(Mesocycle)
+        .where(
+            Mesocycle.athlete_id == meso.athlete_id,
+            Mesocycle.status == MesocycleStatus.DRAFT,
+        )
+        .order_by(Mesocycle.created_at)
+        .limit(1)
+    )
+    nxt = found.scalar_one_or_none()
+    if nxt is None:
+        return
+    # Sin autoflush (ver `app/db/session.py`): el cierre de la sesion que lo
+    # dispara tiene que estar en la base antes de que `next_up` cuente dias.
+    await session.flush()
+    if await next_up(session, meso) is not None:
+        return
+    meso.status = MesocycleStatus.COMPLETED.value
+    nxt.status = MesocycleStatus.ACTIVE.value
+    nxt.started_on = datetime.now(UTC).date()
+
+
 async def generate_session(
     session: AsyncSession,
     meso: Mesocycle,
@@ -158,7 +192,7 @@ async def generate_session(
         week_number=week_number,
         day_number=day_number,
         day_label=label or f"Día {day_number}",
-        is_deload=week_number == meso.total_weeks,
+        is_deload=meso.final_deload and week_number == meso.total_weeks,
         started_at=datetime.now(UTC),
     )
     session.add(ts)

@@ -207,26 +207,28 @@ def effective_prescription(
     # La tecnica, igual: su tipo, rondas y cantidad solo tienen sentido juntos.
     technique = week if week.technique is not None else base
 
-    return _with_scheme(Prescription(
-        mesocycle_exercise_id=mex.id,
-        week_number=week_number,
-        sets=week.sets if week.sets is not None else base.sets,
-        load_kg=load_kg,
-        load_percent=load_percent,
-        rep_lo=week.rep_lo if week.rep_lo is not None else base.rep_lo,
-        rep_hi=week.rep_hi if week.rep_hi is not None else base.rep_hi,
-        target_rir=(week.target_rir if week.target_rir is not None else base.target_rir),
-        rest_seconds=week.rest_seconds,
-        backoff_sets=backoff.backoff_sets,
-        backoff_reps=backoff.backoff_reps,
-        backoff_load_kg=backoff.backoff_load_kg,
-        backoff_load_percent=backoff.backoff_load_percent,
-        technique=technique.technique,
-        technique_rounds=technique.technique_rounds,
-        technique_amount=technique.technique_amount,
-        # NULL hereda; `[]` es "esta semana sin esquema" y tambien gana.
-        set_reps=week.set_reps if week.set_reps is not None else base.set_reps,
-    ))
+    return _with_scheme(
+        Prescription(
+            mesocycle_exercise_id=mex.id,
+            week_number=week_number,
+            sets=week.sets if week.sets is not None else base.sets,
+            load_kg=load_kg,
+            load_percent=load_percent,
+            rep_lo=week.rep_lo if week.rep_lo is not None else base.rep_lo,
+            rep_hi=week.rep_hi if week.rep_hi is not None else base.rep_hi,
+            target_rir=(week.target_rir if week.target_rir is not None else base.target_rir),
+            rest_seconds=week.rest_seconds,
+            backoff_sets=backoff.backoff_sets,
+            backoff_reps=backoff.backoff_reps,
+            backoff_load_kg=backoff.backoff_load_kg,
+            backoff_load_percent=backoff.backoff_load_percent,
+            technique=technique.technique,
+            technique_rounds=technique.technique_rounds,
+            technique_amount=technique.technique_amount,
+            # NULL hereda; `[]` es "esta semana sin esquema" y tambien gana.
+            set_reps=week.set_reps if week.set_reps is not None else base.set_reps,
+        )
+    )
 
 
 def set_reps_of(p: Prescription | None) -> list[tuple[int, int]] | None:
@@ -241,9 +243,22 @@ def set_reps_for(mex: MesocycleExercise, week_number: int) -> list[tuple[int, in
 
 
 _COPIED = (
-    "week_number", "sets", "load_kg", "load_percent", "rep_lo", "rep_hi", "target_rir",
-    "rest_seconds", "backoff_sets", "backoff_reps", "backoff_load_kg",
-    "backoff_load_percent", "technique", "technique_rounds", "technique_amount", "set_reps",
+    "week_number",
+    "sets",
+    "load_kg",
+    "load_percent",
+    "rep_lo",
+    "rep_hi",
+    "target_rir",
+    "rest_seconds",
+    "backoff_sets",
+    "backoff_reps",
+    "backoff_load_kg",
+    "backoff_load_percent",
+    "technique",
+    "technique_rounds",
+    "technique_amount",
+    "set_reps",
 )
 
 
@@ -478,6 +493,7 @@ def project_grid(
     aggressiveness: Aggressiveness,
     total_weeks: int,
     one_rm_kg: float | None = None,
+    final_deload: bool = True,
 ) -> list[dict]:
     """Que hara este ejercicio en cada semana del bloque.
 
@@ -517,7 +533,7 @@ def project_grid(
     anchor_week = 1
 
     for week in range(1, total_weeks + 1):
-        is_deload = week == total_weeks
+        is_deload = final_deload and week == total_weeks
         p = effective_prescription(mex, week)
 
         rep_lo = p.rep_lo if p is not None and p.rep_lo is not None else mex.rep_lo

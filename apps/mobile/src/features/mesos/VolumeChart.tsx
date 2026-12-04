@@ -12,15 +12,17 @@ import { color, palette, radius, space } from '@/theme/tokens';
 const CHART_HEIGHT = 76;
 
 interface Props {
-  /** Hard sets por semana. La última entrada es el deload. */
+  /** Hard sets por semana. Con `deload`, la última entrada es el deload. */
   weeks: number[];
   /** Índice 0-based de la semana en curso. */
   currentIndex: number;
+  /** La última semana es el deload. */
+  deload: boolean;
 }
 
-export function VolumeChart({ weeks, currentIndex }: Props) {
+export function VolumeChart({ weeks, currentIndex, deload }: Props) {
   const max = Math.max(...weeks, 1);
-  const lastIndex = weeks.length - 1;
+  const lastIndex = deload ? weeks.length - 1 : -1;
 
   return (
     <View style={styles.card}>
@@ -60,10 +62,12 @@ export function VolumeChart({ weeks, currentIndex }: Props) {
           <View style={[styles.swatch, { backgroundColor: palette.a500 }]} />
           <Text style={styles.legendText}>Acumulación</Text>
         </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.swatch, { backgroundColor: palette.n700 }]} />
-          <Text style={styles.legendText}>Deload</Text>
-        </View>
+        {deload ? (
+          <View style={styles.legendItem}>
+            <View style={[styles.swatch, { backgroundColor: palette.n700 }]} />
+            <Text style={styles.legendText}>Deload</Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );

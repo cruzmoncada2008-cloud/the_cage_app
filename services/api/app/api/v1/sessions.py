@@ -66,6 +66,7 @@ from app.services.planning import (
 )
 from app.services.schedule import (
     active_mesocycle,
+    finish_if_done,
     generate_session,
     next_up,
     open_session,
@@ -310,6 +311,8 @@ async def complete_session(ts: ReadableSession, session: SessionDep) -> SessionO
         ts.completed_at = datetime.now(UTC)
         if ts.started_at is None:
             ts.started_at = ts.completed_at
+        meso = await session.get(Mesocycle, ts.mesocycle_id)
+        await finish_if_done(session, meso)
         await session.commit()
     return await _render(session, ts.id)
 

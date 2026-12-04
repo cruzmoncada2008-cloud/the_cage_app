@@ -313,6 +313,21 @@ CATALOG: tuple[Seed, ...] = (
     Seed("Wall ball", "CARDIO", "Balon medicinal", 10, 25, 1, BALON),
     Seed("Thruster", "CARDIO", "Barra", 6, 15, 1, BARRA),
     Seed("Air squat", "CARDIO", "Peso corporal", 15, 30, 1, CORPORAL),
+    # ── Programa de especializacion en press banca ───────────────────────────
+    #
+    # Los de las fases fuerza base, volumen, peaking y tapering que no tenian
+    # equivalente. "Competicion" es el estilo con el que compite el atleta
+    # (lowbar o highbar, sumo o convencional): el programa no lo fija.
+    Seed("Sentadilla competicion", "BASICOS", "Barra", 1, 5, 2, BARRA),
+    Seed("Peso muerto competicion", "BASICOS", "Barra", 1, 5, 2, BARRA),
+    Seed("Press paralimpico 3ct", "BASICOS", "Barra", 3, 6, 2, BARRA),
+    Seed("Hex press", "CHEST", "Mancuernas", 10, 15, 2, MANCUERNA),
+    Seed("Press banca unilateral con mancuerna", "CHEST", "Mancuernas", 8, 12, 2, MANCUERNA),
+    Seed("Extension de codo unilateral en polea", "TRICEPS", "Cable", 10, 15, 1, CABLE),
+    Seed("Split squat con barra", "QUADS", "Barra", 8, 12, 2, BARRA),
+    Seed("Band pull apart", "SHOULDERS", "Banda", 12, 20, 1, BANDA),
+    Seed("Crucifix lateral en polea", "SHOULDERS", "Cable", 10, 15, 1, CABLE),
+    Seed("Side walks con banda", "GLUTES", "Banda", 20, 40, 1, BANDA),
 )
 
 

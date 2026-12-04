@@ -25,6 +25,7 @@ from datetime import date
 from enum import StrEnum
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -32,13 +33,13 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
     Uuid,
     false,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -210,7 +211,8 @@ class Mesocycle(Base, TimestampMixin):
         enum_check("status", MesocycleStatus, "estado_valido"),
         enum_check("goal", TrainingGoal, "objetivo_valido"),
         enum_check("aggressiveness", Aggressiveness, "agresividad_valida"),
-        CheckConstraint("total_weeks >= 2 AND total_weeks <= 24", name="semanas_validas"),
+        # 1 semana: un tapering. La API pide 2 al crear (ver `MesocycleIn`).
+        CheckConstraint("total_weeks >= 1 AND total_weeks <= 24", name="semanas_validas"),
         CheckConstraint(
             "current_week_index >= 0 AND current_week_index < total_weeks",
             name="semana_actual_dentro_del_bloque",
@@ -251,6 +253,13 @@ class Mesocycle(Base, TimestampMixin):
     #: RIR/RPE y no por kilos.
     athlete_picks_load: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
+    )
+
+    #: La ultima semana es el deload (menos sets y RIR alto si no hay nada
+    #: pautado). False en los bloques de un programa por fases, donde la
+    #: ultima semana es trabajo pautado: un test de 1RM no es un deload.
+    final_deload: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
     )
 
     exercises: Mapped[list[MesocycleExercise]] = relationship(
