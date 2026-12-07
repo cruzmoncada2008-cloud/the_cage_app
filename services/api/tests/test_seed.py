@@ -252,7 +252,16 @@ async def test_solo_los_basicos_se_enlazan_con_su_competicion(session: AsyncSess
     await session.flush()
     await link_variants(session)
 
-    rows = list((await session.execute(select(ExerciseCatalog))).scalars().unique())
+    # Solo los del sistema: otros tests dejan en la base ejercicios de coach.
+    rows = list(
+        (
+            await session.execute(
+                select(ExerciseCatalog).where(ExerciseCatalog.created_by_id.is_(None))
+            )
+        )
+        .scalars()
+        .unique()
+    )
     enlazados = {r.name for r in rows if r.variant_of_id is not None}
     assert "Press banca larsen" in enlazados
     assert not [r.name for r in rows if r.variant_of_id is not None and r.muscle != "BASICOS"]
