@@ -402,7 +402,9 @@ async def seed() -> tuple[int, int]:
 async def link_variants(session: AsyncSession) -> None:
     """Enlaza las variantes del sistema que aun no cuelgan de nada.
 
-    Una que ya tiene enlace no se toca: puede que la haya movido un coach.
+    Una que ya tiene enlace no se toca: puede que la haya movido un coach. Solo
+    BASICOS: "Peso muerto rumano" o "Sentadilla hack" empiezan igual, pero son
+    accesorios, no variantes de competicion.
     """
     found = await session.execute(
         select(ExerciseCatalog).where(ExerciseCatalog.created_by_id.is_(None))
@@ -410,7 +412,7 @@ async def link_variants(session: AsyncSession) -> None:
     by_name = {row.name: row for row in found.scalars().unique()}
     for row in by_name.values():
         competition = by_name.get(competition_of(row.name) or "")
-        if row.variant_of_id is None and competition is not None:
+        if row.variant_of_id is None and row.muscle == "BASICOS" and competition is not None:
             row.variant_of_id = competition.id
 
 

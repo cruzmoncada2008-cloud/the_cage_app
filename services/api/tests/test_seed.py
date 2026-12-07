@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.schemas import MuscleGroup
 from app.models import ExerciseCatalog
-from scripts.seed_exercises import CATALOG, COMPETITION_PREFIXES, competition_of
+from scripts.seed_exercises import CATALOG, COMPETITION_PREFIXES, competition_of, link_variants
 
 
 def test_los_musculos_existen_en_el_enum() -> None:
@@ -232,3 +232,27 @@ def test_cada_variante_de_los_basicos_tiene_su_competicion() -> None:
     assert sorted(huerfanas) == sorted(
         [c for _, c in COMPETITION_PREFIXES] + ["Press paralimpico 3ct"]
     )
+
+
+@pytest.mark.asyncio
+async def test_solo_los_basicos_se_enlazan_con_su_competicion(session: AsyncSession) -> None:
+    """ "Peso muerto rumano" empieza como el basico, pero es un accesorio."""
+    for item in CATALOG:
+        session.add(
+            ExerciseCatalog(
+                name=item.name,
+                muscle=item.muscle,
+                equipment=item.equipment,
+                rep_lo=item.rep_lo,
+                rep_hi=item.rep_hi,
+                target_rir=item.target_rir,
+                load_increment_kg=item.load_increment_kg,
+            )
+        )
+    await session.flush()
+    await link_variants(session)
+
+    rows = list((await session.execute(select(ExerciseCatalog))).scalars().unique())
+    enlazados = {r.name for r in rows if r.variant_of_id is not None}
+    assert "Press banca larsen" in enlazados
+    assert not [r.name for r in rows if r.variant_of_id is not None and r.muscle != "BASICOS"]
