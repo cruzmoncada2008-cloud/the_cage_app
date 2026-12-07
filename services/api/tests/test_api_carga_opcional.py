@@ -356,10 +356,17 @@ async def test_un_set_saltado_guarda_el_motivo_y_no_cuenta_como_hecho(
     se_id = s1["exercises"][0]["id"]
 
     def set_(index: int, **extra: object) -> dict:
-        return {"clientId": str(uuid.uuid4()), "sessionExerciseId": se_id, "index": index, **extra}
+        return {
+            "clientId": str(uuid.uuid4()),
+            "sessionExerciseId": se_id,
+            "index": index,
+            **extra,
+        }
 
     url = f"/api/v1/sessions/{s1['id']}/sets"
-    r = await client.post(url, headers=mundo["ca"], json={"sets": [set_(0, skipReason="  Dolor de hombro ")]})
+    r = await client.post(
+        url, headers=mundo["ca"], json={"sets": [set_(0, skipReason="  Dolor de hombro ")]}
+    )
     assert r.status_code == 200, r.text
 
     # Sin motivo, o hecho y saltado a la vez, no entra.

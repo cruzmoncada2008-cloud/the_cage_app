@@ -64,7 +64,9 @@ async def test_sin_peso_cada_serie_lleva_su_rango(client: AsyncClient, mundo: di
     ex = (await _sesion(client, mundo, meso["id"])).json()["exercises"][0]
     assert [(s["repLo"], s["repHi"]) for s in ex["sets"]] == [(6, 6), (6, 6), (8, 8), (10, 10)]
 
-    grid = (await client.get(f"/api/v1/mesocycles/{meso['id']}/plan", headers=mundo["ca"])).json()
+    grid = (
+        await client.get(f"/api/v1/mesocycles/{meso['id']}/plan", headers=mundo["ca"])
+    ).json()
     semana1 = grid["rows"][0]["weeks"][0]
     assert semana1["sets"] == 4
     assert semana1["setReps"] == ESQUEMA
