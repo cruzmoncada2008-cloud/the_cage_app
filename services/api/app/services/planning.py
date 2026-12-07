@@ -168,6 +168,7 @@ def to_domain_exercise(
         rep_hi=mex.rep_hi,
         target_rir=mex.target_rir,
         load_increment_kg=mex.load_increment_kg,
+        rep_curve=mex.catalog.rep_curve,
         last=last,
     )
 

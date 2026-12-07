@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.schemas import MuscleGroup
 from app.models import ExerciseCatalog
-from scripts.seed_exercises import CATALOG
+from scripts.seed_exercises import CATALOG, COMPETITION_PREFIXES, competition_of
 
 
 def test_los_musculos_existen_en_el_enum() -> None:
@@ -216,3 +216,19 @@ def test_ningun_ejercicio_repite_nombre_con_el_mismo_equipo() -> None:
 
     repetidos = [k for k, c in Counter((s.name, s.equipment) for s in CATALOG).items() if c > 1]
     assert not repetidos, f"claves repetidas: {repetidos}"
+
+
+def test_cada_variante_de_los_basicos_tiene_su_competicion() -> None:
+    nombres = {s.name for s in CATALOG}
+    for _, competicion in COMPETITION_PREFIXES:
+        assert competicion in nombres
+    assert competition_of("Press banca larsen") == "Press banca competicion"
+    assert competition_of("Rack pull") == "Peso muerto competicion"
+    assert competition_of("Press banca competicion") is None
+    assert competition_of("Press paralimpico 3ct") is None
+    huerfanas = [
+        s.name for s in CATALOG if s.muscle == "BASICOS" and competition_of(s.name) is None
+    ]
+    assert sorted(huerfanas) == sorted(
+        [c for _, c in COMPETITION_PREFIXES] + ["Press paralimpico 3ct"]
+    )

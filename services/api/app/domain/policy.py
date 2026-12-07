@@ -17,9 +17,29 @@ from typing import Final
 from app.domain.schemas import Aggressiveness
 
 #: Versión de las reglas. Formato AAAA.MM. Debe coincidir con la de TypeScript.
-POLICY_VERSION: Final[str] = "2026.09"
+POLICY_VERSION: Final[str] = "2026.12"
 
-#: Divisor de la fórmula de Epley: 1RM ≈ w · (1 + (reps + rir) / 30).
+#: % del 1RM según las reps "posibles" (reps + RIR), de 1 a 12: la tabla RPE
+#: de Tuchscherer (RTS). `RPE_PERCENT[n - 1]` es el % con el que salen n reps al
+#: fallo; los medios puntos se interpolan en línea recta. Un single al fallo da
+#: el 100 %: es el 1RM, no un 3 % menos como con Epley.
+RPE_PERCENT: Final[tuple[float, ...]] = (
+    100,
+    95.5,
+    92.2,
+    89.2,
+    86.3,
+    83.7,
+    81.1,
+    78.6,
+    76.2,
+    73.9,
+    70.7,
+    68.0,
+)
+
+#: Más allá de la tabla (n > 12, típico en accesorios) se sigue la forma de
+#: Epley, w · (1 + n / 30), empalmada con el último valor de la tabla.
 EPLEY_DIVISOR: Final[int] = 30
 
 #: Multiplicador de los saltos de carga según la agresividad del atleta.

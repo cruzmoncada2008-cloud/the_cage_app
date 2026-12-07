@@ -5,7 +5,12 @@ la misma sentadilla, y la curva tiene que seguir sin cortes al cambiar de fase.
 
 Solo cuentan sesiones CERRADAS y sets hechos de verdad: uno marcado como "no
 se hizo" no suma volumen ni fuerza. La fuerza es el e1RM con la formula del
-motor (`estimate_e1rm`), el mismo numero que usan las alertas del coach.
+motor (`estimate_e1rm`), el mismo numero que usan las alertas del coach, con
+la curva de reps de CADA ejercicio: una variante con pausa larga no reparte las
+reps como el movimiento de competicion.
+
+Una variante enlazada a su movimiento de competicion y con ratio lleva ademas,
+en cada punto, su equivalente en competicion: e1RM / ratio.
 
 El RIR de cada set: el RPE que apunto el atleta (con decimales: un 7.5 es
 RIR 2.5), o si no apunto nada, el RIR pautado de ESA semana. El de la semana
@@ -53,6 +58,11 @@ class DoneSet:
     weight_kg: float | None
     reps: int
     rir: float
+    rep_curve: float = 1.0
+    #: Movimiento de competicion del que es variante, y 1RM variante / 1RM
+    #: competicion. Sin los dos no hay equivalente que dar.
+    variant_of: str | None = None
+    variant_ratio: float | None = None
 
 
 def rir_from(rpe: str | None, planned: int) -> float:
@@ -70,17 +80,19 @@ def build_progress(sets: list[DoneSet], today: date) -> dict:
     """Agrega los sets en lo que pinta la pantalla de progreso. Pura."""
     # ── Fuerza: el mejor e1RM de cada sesion, por ejercicio ──────────────────
     best: dict[tuple[uuid.UUID, uuid.UUID], dict] = {}
-    names: dict[uuid.UUID, tuple[str, str]] = {}
+    names: dict[uuid.UUID, DoneSet] = {}
     for s in sets:
         if s.weight_kg is None or s.weight_kg <= 0:
             continue
-        names[s.exercise_id] = (s.exercise_name, s.muscle)
-        e1rm = estimate_e1rm(s.weight_kg, s.reps, s.rir)
+        names[s.exercise_id] = s
+        e1rm = estimate_e1rm(s.weight_kg, s.reps, s.rir, s.rep_curve)
         key = (s.exercise_id, s.session_id)
         if key not in best or e1rm > best[key]["e1rm_kg"]:
+            ratio = s.variant_ratio if s.variant_of is not None else None
             best[key] = {
                 "day": s.day,
                 "e1rm_kg": round(e1rm, 1),
+                "competition_e1rm_kg": round(e1rm / ratio, 1) if ratio else None,
                 "weight_kg": s.weight_kg,
                 "reps": s.reps,
             }
@@ -92,12 +104,13 @@ def build_progress(sets: list[DoneSet], today: date) -> dict:
     exercises = []
     for exercise_id, ps in points.items():
         ps.sort(key=lambda p: p["day"])
-        name, muscle = names[exercise_id]
+        info = names[exercise_id]
         exercises.append(
             {
                 "exercise_id": exercise_id,
-                "name": name,
-                "muscle": muscle,
+                "name": info.exercise_name,
+                "muscle": info.muscle,
+                "variant_of": info.variant_of if info.variant_ratio else None,
                 "points": ps,
                 "best_e1rm_kg": max(p["e1rm_kg"] for p in ps),
             }
@@ -179,6 +192,9 @@ async def done_sets(session: AsyncSession, athlete_id: uuid.UUID) -> list[DoneSe
             weight_kg=log.weight_kg,
             reps=reps_of(log),
             rir=rir_from(log.rpe, target_rir_for(mex, ts.week_number, ts.is_deload)),
+            rep_curve=cat.rep_curve,
+            variant_of=cat.variant_of.name if cat.variant_of is not None else None,
+            variant_ratio=cat.variant_ratio,
         )
         for log, ts, mex, cat in found.all()
     ]

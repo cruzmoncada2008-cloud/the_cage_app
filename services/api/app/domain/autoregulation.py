@@ -135,11 +135,12 @@ def plan_exercise(
         set_note=set_note,
         add_reason=add_reason,
         why=REASON_SEPARATOR.join(why),
-        e1rm=e1rm(last.weight_kg, last.reps, last.rir),
+        e1rm=e1rm(last.weight_kg, last.reps, last.rir, exercise.rep_curve),
         e1rm_next=e1rm(
             load_kg,
             clamp(last.reps, exercise.rep_lo, exercise.rep_hi),
             exercise.target_rir,
+            exercise.rep_curve,
         ),
         policy_version=POLICY_VERSION,
     )

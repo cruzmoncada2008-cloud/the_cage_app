@@ -22,6 +22,7 @@ import asyncio
 from dataclasses import dataclass
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.db.session import build_engine, build_sessionmaker
@@ -331,6 +332,24 @@ CATALOG: tuple[Seed, ...] = (
 )
 
 
+#: Movimiento de competicion de cada variante del sistema, por el principio del
+#: nombre. Solo el enlace: la curva y el ratio dependen del atleta y los pone el
+#: coach. El press paralimpico es otra competicion, no una variante del banca.
+COMPETITION_PREFIXES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("Press banca", "Spoto press"), "Press banca competicion"),
+    (("Sentadilla",), "Sentadilla competicion"),
+    (("Peso muerto", "Rack pull"), "Peso muerto competicion"),
+)
+
+
+def competition_of(name: str) -> str | None:
+    """El movimiento de competicion del que `name` es variante, si lo es."""
+    for prefixes, competition in COMPETITION_PREFIXES:
+        if name != competition and name.startswith(prefixes):
+            return competition
+    return None
+
+
 async def seed() -> tuple[int, int]:
     """Devuelve (creados, actualizados)."""
     engine = build_engine(get_settings())
@@ -372,10 +391,27 @@ async def seed() -> tuple[int, int]:
                 row.load_increment_kg = item.load_increment_kg
                 updated += 1
 
+        await session.flush()
+        await link_variants(session)
         await session.commit()
 
     await engine.dispose()
     return created, updated
+
+
+async def link_variants(session: AsyncSession) -> None:
+    """Enlaza las variantes del sistema que aun no cuelgan de nada.
+
+    Una que ya tiene enlace no se toca: puede que la haya movido un coach.
+    """
+    found = await session.execute(
+        select(ExerciseCatalog).where(ExerciseCatalog.created_by_id.is_(None))
+    )
+    by_name = {row.name: row for row in found.scalars().unique()}
+    for row in by_name.values():
+        competition = by_name.get(competition_of(row.name) or "")
+        if row.variant_of_id is None and competition is not None:
+            row.variant_of_id = competition.id
 
 
 def main() -> None:

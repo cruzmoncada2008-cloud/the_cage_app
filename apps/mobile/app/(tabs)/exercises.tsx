@@ -6,12 +6,15 @@
  * coach, y dejar que cada atleta invente ejercicios lo llenaría de duplicados
  * en una semana.
  *
+ * Un coach toca un básico para decir de qué movimiento de competición es
+ * variante, su ratio y su curva de reps (ver `VariantSheet`).
+ *
  * El buscador usa `useDeferredValue`: la caja responde a cada tecla, pero el
  * filtrado se hace en una actualización de menor prioridad. Es el arreglo del
  * hallazgo H-03 del prototipo, donde cada tecla recalculaba la vista entera.
  */
 
-import { useCallback, useDeferredValue, useMemo } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -28,8 +31,10 @@ import { listExercises } from '@/api/endpoints';
 import type { ExerciseCatalogOut } from '@/api/types';
 import { Chip } from '@/components/Chip';
 import { Screen } from '@/components/Screen';
+import { VariantSheet } from '@/features/catalog/VariantSheet';
 import { MUSCLE_ORDER, groupByMuscle, muscleLabel } from '@/lib/muscles';
 import { useRemote } from '@/lib/remote';
+import { useApp } from '@/stores/app';
 import { useUi } from '@/stores/ui';
 import { color, radius, space } from '@/theme/tokens';
 
@@ -48,6 +53,9 @@ export default function ExercisesScreen() {
 
   const deferredQuery = useDeferredValue(query);
   const all = useMemo(() => remote.data ?? [], [remote.data]);
+  const isCoach = useApp((s) => s.role) === 'coach';
+  const [editing, setEditing] = useState<ExerciseCatalogOut | null>(null);
+  const nameOf = useMemo(() => new Map(all.map((e) => [e.id, e.name])), [all]);
 
   /** Solo los músculos que de verdad tienen ejercicios. */
   const filters = useMemo(() => {
@@ -156,10 +164,24 @@ export default function ExercisesScreen() {
           <Text style={styles.sectionTitle}>{section.title}</Text>
         )}
         renderItem={({ item }) => (
-          <View style={styles.row}>
+          <Pressable
+            disabled={!isCoach || item.muscle !== 'BASICOS'}
+            onPress={() => setEditing(item)}
+            accessibilityRole={isCoach && item.muscle === 'BASICOS' ? 'button' : undefined}
+            accessibilityHint="Editar la variante"
+            style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+          >
             <View style={styles.rowText}>
               <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.meta}>{item.equipment}</Text>
+              <Text style={styles.meta}>
+                {item.equipment}
+                {item.variantOfId != null
+                  ? ` · variante de ${nameOf.get(item.variantOfId) ?? '—'}`
+                  : ''}
+                {item.variantRatio != null
+                  ? ` (${Math.round(item.variantRatio * 100)} %)`
+                  : ''}
+              </Text>
             </View>
             {/* El rango y el RIR del catálogo son el punto de partida: lo que
                 de verdad se entrena lo fija el coach en cada mesociclo. */}
@@ -173,9 +195,20 @@ export default function ExercisesScreen() {
               <Text style={styles.specValue}>{item.targetRir}</Text>
               <Text style={styles.specLabel}>RIR</Text>
             </View>
-          </View>
+          </Pressable>
         )}
       />
+      {editing !== null ? (
+        <VariantSheet
+          exercise={editing}
+          catalog={all}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            remote.reload();
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

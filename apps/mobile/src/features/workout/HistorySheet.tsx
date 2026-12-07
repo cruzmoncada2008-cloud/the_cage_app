@@ -13,6 +13,8 @@
 import { useCallback } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { e1rm } from '@cage/engine';
+
 import { exerciseHistory } from '@/api/endpoints';
 import type { HistoryEntryOut } from '@/api/types';
 import { useRemote } from '@/lib/remote';
@@ -37,14 +39,14 @@ function setText(s: HistoryEntryOut['sets'][number], unit: Unit): string {
   return `${s.weightKg === null ? '—' : formatNumber(s.weightKg, unit)} × ${s.reps ?? '—'}${parts}`;
 }
 
-/** El set con el 1RM estimado más alto (Epley). Sin reps legibles no compite. */
+/** El set con el 1RM estimado más alto (la fórmula del motor). Sin reps legibles no compite. */
 function bestSet(entries: HistoryEntryOut[]) {
   let best: { set: HistoryEntryOut['sets'][number]; score: number } | null = null;
   for (const e of entries) {
     for (const s of e.sets) {
       const reps = Number.parseInt(s.reps ?? '', 10);
       if (s.weightKg === null || !Number.isFinite(reps)) continue;
-      const score = s.weightKg * (1 + reps / 30);
+      const score = e1rm(s.weightKg, reps, 0);
       if (best === null || score > best.score) best = { set: s, score };
     }
   }

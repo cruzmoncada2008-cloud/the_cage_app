@@ -13,6 +13,7 @@ import type {
   CoachOverviewOut,
   CurrentSessionOut,
   ExerciseCatalogOut,
+  ExerciseVariantIn,
   FeedbackIn,
   HistoryEntryOut,
   MesocycleIn,
@@ -87,6 +88,17 @@ export async function changePassword(
 
 export async function listExercises(): Promise<ExerciseCatalogOut[]> {
   return request<ExerciseCatalogOut[]>('/exercises');
+}
+
+/** Solo coach. Se manda entero: null (o curva 1) = como la competición. */
+export async function setExerciseVariant(
+  exerciseId: string,
+  body: ExerciseVariantIn,
+): Promise<ExerciseCatalogOut> {
+  return request<ExerciseCatalogOut>(`/exercises/${exerciseId}/variant`, {
+    method: 'PUT',
+    body,
+  });
 }
 
 // ── Mesociclos ──────────────────────────────────────────────────────────────

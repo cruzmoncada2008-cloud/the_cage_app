@@ -80,7 +80,7 @@ producto, no logging: es lo que separa esto de una libreta de notas.
 src/
   types.ts           Tipos del dominio y enums de feedback
   policy.ts          Todas las constantes con nombre + POLICY_VERSION
-  math.ts            clamp, roundTo, e1rm (Epley + RIR)
+  math.ts            clamp, roundTo, e1rm (tabla RPE + RIR, curva por ejercicio)
   autoregulation.ts  planExercise, planSets        ← el port literal
   projection.ts      projectMesocycle
   fixtures.ts        Los 3 ejercicios del prototipo, anclando los tests

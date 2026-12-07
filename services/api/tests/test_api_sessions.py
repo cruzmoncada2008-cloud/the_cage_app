@@ -14,6 +14,7 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 
+from app.domain.policy import POLICY_VERSION
 from tests.test_api_auth import auth, link, login, register
 
 
@@ -101,7 +102,7 @@ async def test_la_primera_sesion_arranca_donde_dijo_el_coach(
     assert ex["plannedSets"] == 3
     assert ex["restSeconds"] == 150
     assert len(ex["sets"]) == 3
-    assert ex["policyVersion"] == "2026.09"
+    assert ex["policyVersion"] == POLICY_VERSION
 
 
 @pytest.mark.asyncio

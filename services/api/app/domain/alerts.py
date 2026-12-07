@@ -81,9 +81,9 @@ class Alert:
     suggestion: str
 
 
-def estimate_e1rm(weight_kg: float, reps: int, rir: int) -> float:
+def estimate_e1rm(weight_kg: float, reps: float, rir: float, rep_curve: float = 1.0) -> float:
     """Reexportado para que quien monte el historico use la MISMA formula."""
-    return e1rm(weight_kg, reps, rir)
+    return e1rm(weight_kg, reps, rir, rep_curve)
 
 
 def alerts_for_exercise(history: ExerciseHistory) -> list[Alert]:

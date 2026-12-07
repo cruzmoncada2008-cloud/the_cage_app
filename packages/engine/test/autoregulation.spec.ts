@@ -9,7 +9,9 @@ import {
   Pump,
   Soreness,
   WorkloadFeel,
+  e1rm,
   fixture,
+  percentOf1rm,
   planExercise,
 } from '../src/index';
 
@@ -168,15 +170,21 @@ describe('planExercise · vetos por dolor', () => {
 });
 
 describe('planExercise · e1RM y metadatos', () => {
-  it('calcula el e1RM previo con Epley + RIR', () => {
+  it('calcula el e1RM previo con la tabla RPE', () => {
     const plan = planExercise(lab(), Aggressiveness.Medium);
-    expect(plan.e1rm).toBeCloseTo(100 * (1 + 12 / 30), 10); // 10 reps + 2 RIR
+    expect(plan.e1rm).toBeCloseTo(100 / 0.68, 10); // 10 reps + 2 RIR = 68 %
   });
 
   it('proyecta el e1RM con las reps acotadas al rango', () => {
     const ex = lab({ last: { weightKg: 100, reps: 20, rir: 2, sets: 3, feedback: neutral() } });
     const plan = planExercise(ex, Aggressiveness.Medium);
-    expect(plan.e1rmNext).toBeCloseTo(plan.loadKg * (1 + 14 / 30), 10); // 12 reps + 2 RIR
+    expect(plan.e1rmNext).toBeCloseTo(plan.loadKg * 100 / percentOf1rm(14), 10); // 12 + 2
+  });
+
+  it('usa la curva de la variante', () => {
+    const plan = planExercise(lab({ repCurve: 1.2 }), Aggressiveness.Medium);
+    expect(plan.e1rm).toBeCloseTo(e1rm(100, 10, 2, 1.2), 10);
+    expect(plan.e1rm).toBeGreaterThan(planExercise(lab(), Aggressiveness.Medium).e1rm);
   });
 
   it('sella cada plan con la versión de política', () => {

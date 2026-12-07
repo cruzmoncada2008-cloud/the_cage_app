@@ -118,7 +118,23 @@ class ExerciseCatalogIn(ApiModel):
     load_increment_kg: float = Field(gt=0, le=50)
 
 
-class ExerciseCatalogOut(ExerciseCatalogIn):
+class ExerciseVariantIn(ApiModel):
+    """Como se comporta un ejercicio frente a su movimiento de competicion.
+
+    Se manda entero: un campo en null (o la curva en 1) lo devuelve a "como la
+    competicion".
+    """
+
+    #: Curva de reps del 1RM estimado. 1 = la de competicion; > 1 = cada rep
+    #: cuesta mas (pausa larga, tempo).
+    rep_curve: float = Field(default=1.0, ge=0.5, le=2)
+    #: El movimiento de competicion del que es variante.
+    variant_of_id: uuid.UUID | None = None
+    #: 1RM de la variante / 1RM de competicion (0.95 = un 95 %).
+    variant_ratio: float | None = Field(default=None, ge=0.5, le=1.5)
+
+
+class ExerciseCatalogOut(ExerciseCatalogIn, ExerciseVariantIn):
     id: uuid.UUID
 
 
@@ -809,6 +825,8 @@ class ProgressPointOut(ApiModel):
 
     day: date
     e1rm_kg: float
+    #: Solo variantes con ratio: el e1RM traducido a su movimiento de competicion.
+    competition_e1rm_kg: float | None
     weight_kg: float
     reps: int
 
@@ -817,6 +835,8 @@ class ExerciseProgressOut(ApiModel):
     exercise_id: uuid.UUID
     name: str
     muscle: str
+    #: Nombre del movimiento de competicion, si es una variante con ratio.
+    variant_of: str | None
     #: De la sesion mas antigua a la mas nueva.
     points: list[ProgressPointOut]
     best_e1rm_kg: float

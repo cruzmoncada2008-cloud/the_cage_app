@@ -14,11 +14,26 @@ import { Aggressiveness } from './types';
  * Versión de las reglas. Formato AAAA.MM.
  * Se persiste en session_exercises.policy_version.
  */
-export const POLICY_VERSION = '2026.09';
+export const POLICY_VERSION = '2026.12';
 
 /**
- * Divisor de la fórmula de Epley: 1RM ≈ w · (1 + (reps + rir) / 30).
- * 30 es el valor clásico; bajarlo hace la estimación más optimista.
+ * % del 1RM según las repeticiones "posibles" (reps hechas + RIR), de 1 a 12.
+ * Es la tabla RPE de Tuchscherer (RTS), la de referencia en powerlifting:
+ * `RPE_PERCENT[n - 1]` es el % con el que salen n reps al fallo. Los medios
+ * puntos (RPE 8.5 = RIR 1.5) se interpolan en línea recta, que es como está
+ * construida la propia tabla.
+ *
+ * A diferencia de Epley, una sola rep al fallo da exactamente el 100 %: un
+ * single a RPE 10 ES el 1RM, no un 3 % menos.
+ */
+export const RPE_PERCENT: readonly number[] = [
+  100, 95.5, 92.2, 89.2, 86.3, 83.7, 81.1, 78.6, 76.2, 73.9, 70.7, 68.0,
+];
+
+/**
+ * Más allá de la tabla (n > 12, típico en accesorios) se sigue la forma de
+ * Epley, w · (1 + n / 30), empalmada con el último valor de la tabla para que
+ * la curva no dé un salto en 12.
  */
 export const EPLEY_DIVISOR = 30;
 

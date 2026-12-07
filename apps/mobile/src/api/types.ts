@@ -53,6 +53,19 @@ export interface ExerciseCatalogOut {
   repHi: number;
   targetRir: number;
   loadIncrementKg: number;
+  /** Curva de reps del 1RM estimado: 1 = la de competición. */
+  repCurve: number;
+  /** Movimiento de competición del que es variante. */
+  variantOfId: string | null;
+  /** 1RM de la variante / 1RM de competición (0.95 = un 95 %). */
+  variantRatio: number | null;
+}
+
+/** Cómo se comporta un básico frente a su movimiento de competición. */
+export interface ExerciseVariantIn {
+  repCurve: number;
+  variantOfId: string | null;
+  variantRatio: number | null;
 }
 
 /**
@@ -498,6 +511,8 @@ export interface ProgressPointOut {
   /** YYYY-MM-DD */
   day: string;
   e1rmKg: number;
+  /** Solo variantes con ratio: el 1RM estimado traducido a competición. */
+  competitionE1rmKg: number | null;
   weightKg: number;
   reps: number;
 }
@@ -506,6 +521,8 @@ export interface ExerciseProgressOut {
   exerciseId: string;
   name: string;
   muscle: string;
+  /** Movimiento de competición, si es una variante con ratio. */
+  variantOf: string | null;
   /** De la sesión más antigua a la más nueva. */
   points: ProgressPointOut[];
   bestE1rmKg: number;

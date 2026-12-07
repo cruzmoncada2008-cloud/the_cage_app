@@ -99,7 +99,7 @@ class OneRepMaxSource(StrEnum):
     TEST = "test"
     #: Competicion oficial. El dato mas fiable que hay.
     COMPETICION = "competicion"
-    #: Calculada con Epley desde una serie submaxima registrada.
+    #: Calculada con la tabla RPE desde una serie submaxima registrada.
     ESTIMADA = "estimada"
 
 
@@ -116,6 +116,14 @@ class ExerciseCatalog(Base, TimestampMixin):
         CheckConstraint("rep_lo >= 1 AND rep_hi >= rep_lo", name="rango_reps"),
         CheckConstraint("target_rir >= 0 AND target_rir <= 10", name="rir_valido"),
         CheckConstraint("load_increment_kg > 0", name="incremento_positivo"),
+        CheckConstraint("rep_curve >= 0.5 AND rep_curve <= 2", name="curva_valida"),
+        CheckConstraint(
+            "variant_ratio IS NULL OR (variant_ratio >= 0.5 AND variant_ratio <= 1.5)",
+            name="ratio_valido",
+        ),
+        CheckConstraint(
+            "variant_of_id IS NULL OR variant_of_id <> id", name="variante_de_otro"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
@@ -130,6 +138,26 @@ class ExerciseCatalog(Base, TimestampMixin):
     #: Salto minimo montable con el material del gimnasio (mancuernas 2.5,
     #: placas de cable 1.25...). En KG, como todo en esta base.
     load_increment_kg: Mapped[float] = mapped_column(Float, nullable=False)
+
+    #: Curva de reps para el 1RM estimado (`app.domain.math_utils.e1rm`). 1 =
+    #: la del movimiento de competicion. Una variante en la que cada rep cuesta
+    #: mas (pausa larga, tempo) lleva > 1; una que cuesta menos, < 1.
+    rep_curve: Mapped[float] = mapped_column(
+        Float, nullable=False, default=1.0, server_default=text("1")
+    )
+    #: El movimiento de competicion del que esta es una variante ("Press banca
+    #: larsen" -> "Press banca competicion"). NULL = no es variante de nada.
+    variant_of_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("exercise_catalog.id", ondelete="SET NULL"), nullable=True
+    )
+    #: 1RM de la variante / 1RM de competicion: 0.95 = en larsen se mueve el 95 %
+    #: de lo de competicion. Con el se traduce el e1RM de la variante a su
+    #: equivalente en competicion. NULL = sin ratio, no se traduce.
+    variant_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    variant_of: Mapped[ExerciseCatalog | None] = relationship(
+        remote_side="ExerciseCatalog.id", lazy="joined", join_depth=1
+    )
 
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True

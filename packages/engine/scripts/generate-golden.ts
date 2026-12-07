@@ -106,11 +106,18 @@ const FEEDBACK_MATRIX: Array<{ id: string; feedback: Feedback }> = [
 ];
 
 /** Rendimientos previos que fuerzan las ramas de progresión. */
-const PERFORMANCE_VARIANTS = [
+const PERFORMANCE_VARIANTS: Array<{
+  id: string;
+  patch: Partial<Exercise['last']>;
+  exercise?: Partial<Exercise>;
+}> = [
   { id: 'tal-cual', patch: {} },
   { id: 'holgura-rir', patch: { rir: 4 } },
   { id: 'exceso-rir', patch: { rir: 0 } },
   { id: 'reps-bajas', patch: { reps: 6 } },
+  // Una variante con su propia curva de reps (pausa larga, tempo): 4 reps a
+  // RIR 1 cuentan como 5.8, y el e1RM interpola dentro de la tabla RPE.
+  { id: 'variante-curva', patch: { reps: 4, rir: 1 }, exercise: { repCurve: 1.2 } },
 ];
 
 /** Escenarios de registro dentro de la sesión. */
@@ -151,6 +158,7 @@ for (const base of PROTOTYPE_EXERCISES) {
   for (const perf of PERFORMANCE_VARIANTS) {
     const exercise: Exercise = {
       ...clone(base),
+      ...perf.exercise,
       last: { ...clone(base.last), ...perf.patch },
     };
 

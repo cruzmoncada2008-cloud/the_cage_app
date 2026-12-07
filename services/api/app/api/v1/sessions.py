@@ -619,11 +619,14 @@ def _frozen_plan(se: SessionExercise, exercise):  # type: ignore[no-untyped-def]
         set_note=None,
         add_reason="",
         why=se.why,
-        e1rm=e1rm(exercise.last.weight_kg, exercise.last.reps, exercise.last.rir),
+        e1rm=e1rm(
+            exercise.last.weight_kg, exercise.last.reps, exercise.last.rir, exercise.rep_curve
+        ),
         e1rm_next=e1rm(
             se.planned_load_kg,
             clamp(exercise.last.reps, exercise.rep_lo, exercise.rep_hi),
             exercise.target_rir,
+            exercise.rep_curve,
         ),
         policy_version=se.policy_version,
     )

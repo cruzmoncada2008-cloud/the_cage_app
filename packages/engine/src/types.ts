@@ -123,6 +123,11 @@ export interface Exercise {
   targetRir: number;
   /** Salto mínimo de carga disponible, en kg (mancuernas 2.5, cable 1.25…). */
   loadIncrementKg: number;
+  /**
+   * Curva de reps del ejercicio para el 1RM estimado. 1 (o ausente) = la del
+   * movimiento de competición; > 1 = cada rep cuesta más (pausa larga, tempo).
+   */
+  repCurve?: number;
   last: LastPerformance;
 }
 

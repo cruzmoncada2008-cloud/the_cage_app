@@ -112,7 +112,7 @@ async def exercise_histories(
         )
         bucket["rir"].append(_session_rir(se, mex.target_rir))
         bucket["joint"].append(_session_joint(se.feedback))
-        bucket["e1rm"].append(_session_e1rm(se, mex.target_rir))
+        bucket["e1rm"].append(_session_e1rm(se, mex.target_rir, mex.catalog.rep_curve))
 
     return [
         ExerciseHistory(
@@ -145,7 +145,7 @@ def _session_joint(feedback: ExerciseFeedback | None) -> str:
     return feedback.joint if feedback is not None else "Ninguno"
 
 
-def _session_e1rm(se: SessionExercise, fallback_rir: int) -> float:
+def _session_e1rm(se: SessionExercise, fallback_rir: int, rep_curve: float) -> float:
     log = _first_done(se)
     if log is None:
         return 0.0
@@ -154,7 +154,7 @@ def _session_e1rm(se: SessionExercise, fallback_rir: int) -> float:
     # Cuenta 0, igual que "sin sets marcados": no hay nada que inventar aqui.
     if weight is None:
         return 0.0
-    return estimate_e1rm(weight, reps_of(log), rir_of(log, fallback_rir))
+    return estimate_e1rm(weight, reps_of(log), rir_of(log, fallback_rir), rep_curve)
 
 
 async def athlete_alerts(

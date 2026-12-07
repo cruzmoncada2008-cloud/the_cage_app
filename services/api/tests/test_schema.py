@@ -18,6 +18,7 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.policy import POLICY_VERSION
 from app.models import (
     CoachAthlete,
     ExerciseCatalog,
@@ -387,7 +388,7 @@ async def _session_exercise(session: AsyncSession) -> SessionExercise:
         position=0,
         planned_load_kg=60.0,
         planned_sets=3,
-        policy_version="2026.09",
+        policy_version=POLICY_VERSION,
         why="sin senales para mover la carga",
     )
     session.add(se)
@@ -467,8 +468,6 @@ async def test_la_sesion_guarda_la_version_de_la_politica(
     session: AsyncSession,
 ) -> None:
     """Sin esto, el historico no se puede interpretar cuando cambien las reglas."""
-    from app.domain.policy import POLICY_VERSION
-
     se = await _session_exercise(session)
     assert se.policy_version == POLICY_VERSION
 

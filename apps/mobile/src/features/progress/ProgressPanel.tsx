@@ -323,6 +323,9 @@ function StrengthChart({
       <Text style={styles.readout}>
         {shortDate(picked.day)} · {formatLoad(picked.weightKg, unit)} ×{" "}
         {picked.reps} → 1RM {formatLoad(picked.e1rmKg, unit)}
+        {picked.competitionE1rmKg != null && exercise.variantOf != null
+          ? ` ≈ ${formatLoad(picked.competitionE1rmKg, unit)} en ${exercise.variantOf}`
+          : ""}
       </Text>
 
       <View

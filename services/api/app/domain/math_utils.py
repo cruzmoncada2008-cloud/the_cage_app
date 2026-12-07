@@ -23,7 +23,7 @@ from __future__ import annotations
 import math
 import re
 
-from app.domain.policy import EPLEY_DIVISOR
+from app.domain.policy import EPLEY_DIVISOR, RPE_PERCENT
 
 _LEADING_INT = re.compile(r"^\s*[+-]?\d+")
 
@@ -60,15 +60,30 @@ def round6(value: float) -> float:
     return js_round(value * 1e6) / 1e6
 
 
-def e1rm(weight_kg: float, reps: float, rir: float) -> float:
-    """1RM estimado por Epley extendido con RIR.
+def percent_of_1rm(n: float) -> float:
+    """% del 1RM con el que salen `n` reps al fallo (n = reps + RIR).
 
-    e1RM = w · (1 + (reps + rir) / 30)
-
-    Las reps se suman al RIR porque un set a RIR 2 equivale a uno con 2 reps
-    más.
+    Tabla RPE hasta 12; por encima, Epley empalmado en 12. Mismo orden de
+    operaciones que `percentOf1rm` de TypeScript.
     """
-    return weight_kg * (1 + (float(reps) + float(rir)) / EPLEY_DIVISOR)
+    top = len(RPE_PERCENT)
+    x = max(1.0, float(n))
+    if x >= top:
+        return (RPE_PERCENT[top - 1] * (1 + top / EPLEY_DIVISOR)) / (1 + x / EPLEY_DIVISOR)
+    i = math.floor(x)
+    return RPE_PERCENT[i - 1] + (RPE_PERCENT[i] - RPE_PERCENT[i - 1]) * (x - i)
+
+
+def e1rm(weight_kg: float, reps: float, rir: float, rep_curve: float = 1.0) -> float:
+    """1RM estimado: peso / % del 1RM que corresponde a reps + RIR.
+
+    `rep_curve` es la curva del ejercicio: 1 = el movimiento de competicion;
+    > 1 = cada rep cuesta mas (pausa larga, tempo), y cada rep por encima de la
+    primera cuenta como `rep_curve` reps. Un single al fallo sigue siendo el
+    1RM de ESA variante, con cualquier curva.
+    """
+    n = 1 + (float(reps) + float(rir) - 1) * rep_curve
+    return (weight_kg * 100) / percent_of_1rm(n)
 
 
 def parse_leading_int(raw: str | None) -> int:

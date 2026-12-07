@@ -8,7 +8,7 @@
  * golden/cases.json cubren exactamente esta diferencia.
  */
 
-import { EPLEY_DIVISOR } from './policy';
+import { EPLEY_DIVISOR, RPE_PERCENT } from './policy';
 
 /** Acota v al intervalo [min, max]. */
 export function clamp(v: number, min: number, max: number): number {
@@ -34,10 +34,30 @@ export function roundTo(v: number, increment: number): number {
 }
 
 /**
- * 1RM estimado por Epley extendido con RIR:
- *   e1RM = w · (1 + (reps + rir) / 30)
- * Las reps se suman al RIR porque un set a RIR 2 equivale a uno con 2 reps más.
+ * % del 1RM con el que salen `n` reps al fallo (n = reps + RIR, admite
+ * decimales). Tabla RPE hasta 12; por encima, Epley empalmado en 12.
  */
-export function e1rm(weightKg: number, reps: number, rir: number): number {
-  return weightKg * (1 + (Number(reps) + Number(rir)) / EPLEY_DIVISOR);
+export function percentOf1rm(n: number): number {
+  // Los índices siempre caen dentro de la tabla: x está en [1, top).
+  const pct = (reps: number) => RPE_PERCENT[reps - 1]!;
+  const top = RPE_PERCENT.length;
+  const x = Math.max(1, n);
+  if (x >= top) {
+    return (pct(top) * (1 + top / EPLEY_DIVISOR)) / (1 + x / EPLEY_DIVISOR);
+  }
+  const i = Math.floor(x);
+  return pct(i) + (pct(i + 1) - pct(i)) * (x - i);
+}
+
+/**
+ * 1RM estimado: peso / % del 1RM que corresponde a reps + RIR.
+ *
+ * `repCurve` es la curva del ejercicio. 1 = el movimiento de competición. Una
+ * variante en la que cada rep cuesta más (pausa larga, tempo) lleva > 1: cada
+ * rep por encima de la primera cuenta como `repCurve` reps. Un single al fallo
+ * sigue siendo el 1RM de ESA variante, con cualquier curva.
+ */
+export function e1rm(weightKg: number, reps: number, rir: number, repCurve = 1): number {
+  const n = 1 + (Number(reps) + Number(rir) - 1) * repCurve;
+  return (weightKg * 100) / percentOf1rm(n);
 }

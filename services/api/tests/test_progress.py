@@ -47,6 +47,32 @@ def test_la_fuerza_es_el_mejor_e1rm_de_cada_sesion() -> None:
     assert banca["best_e1rm_kg"] == round(estimate_e1rm(90, 5, 2), 1)
 
 
+def test_el_e1rm_sigue_la_tabla_rpe() -> None:
+    # Un single al fallo ES el 1RM, no un 3 % mas como con Epley.
+    assert estimate_e1rm(150, 1, 0) == 150
+    assert estimate_e1rm(100, 5, 0) == pytest.approx(100 / 0.863)
+    # RPE 8.5 (RIR 1.5) cae entre las dos filas de la tabla.
+    assert estimate_e1rm(100, 4, 1.5) == pytest.approx(100 / 0.85)
+
+
+def test_la_variante_usa_su_curva_y_da_su_equivalente_en_competicion() -> None:
+    larsen = {"variant_of": "Press banca competicion", "variant_ratio": 0.9}
+    p = build_progress([_set(date(2026, 12, 1), 90, 5, rep_curve=1.2, **larsen)], HOY)
+    ex = p["exercises"][0]
+    e1rm = estimate_e1rm(90, 5, 2, 1.2)
+    assert e1rm > estimate_e1rm(90, 5, 2)  # cada rep de la variante cuesta mas
+    assert ex["points"][0]["e1rm_kg"] == round(e1rm, 1)
+    assert ex["points"][0]["competition_e1rm_kg"] == round(e1rm / 0.9, 1)
+    assert ex["variant_of"] == "Press banca competicion"
+
+    # Sin ratio no hay traduccion que valga.
+    p = build_progress(
+        [_set(date(2026, 12, 1), 90, 5, variant_of="Press banca competicion")], HOY
+    )
+    assert p["exercises"][0]["points"][0]["competition_e1rm_kg"] is None
+    assert p["exercises"][0]["variant_of"] is None
+
+
 def test_sin_peso_no_hay_fuerza_pero_si_volumen() -> None:
     p = build_progress([_set(date(2026, 12, 1), None, 10)], HOY)
     assert p["exercises"] == []
@@ -204,3 +230,57 @@ async def test_sin_rpe_usa_el_rir_pautado_de_esa_semana(
         await client.get(f"/api/v1/athletes/{gente['athleteId']}/progress", headers=gente["aa"])
     ).json()
     assert p["exercises"][0]["points"][0]["e1rmKg"] == round(estimate_e1rm(20, 10, 0), 1)
+
+
+@pytest.mark.asyncio
+async def test_la_variante_sale_con_su_curva_y_su_equivalente(
+    client: AsyncClient, gente: dict
+) -> None:
+    """De punta a punta: el catalogo manda la curva y el ratio hasta Progreso."""
+    comp = await client.post(
+        "/api/v1/exercises",
+        headers=gente["ca"],
+        json={
+            "name": "Curl competicion",
+            "muscle": "BICEPS",
+            "equipment": "Barra",
+            "repLo": 1,
+            "repHi": 5,
+            "targetRir": 2,
+            "loadIncrementKg": 2.5,
+        },
+    )
+    r = await client.put(
+        f"/api/v1/exercises/{gente['catalogId']}/variant",
+        headers=gente["ca"],
+        json={"repCurve": 1.1, "variantOfId": comp.json()["id"], "variantRatio": 0.8},
+    )
+    assert r.status_code == 200, r.text
+
+    meso = (await _crear_meso(client, gente, [_accesorio(gente)], total_weeks=3)).json()
+    s1 = (await _sesion(client, gente, meso["id"])).json()
+    await client.post(
+        f"/api/v1/sessions/{s1['id']}/sets",
+        headers=gente["aa"],
+        json={
+            "sets": [
+                {
+                    "clientId": str(uuid.uuid4()),
+                    "sessionExerciseId": s1["exercises"][0]["id"],
+                    "index": 0,
+                    "weightKg": 20.0,
+                    "reps": "10",
+                    "done": True,
+                }
+            ]
+        },
+    )
+    await client.post(f"/api/v1/sessions/{s1['id']}/complete", headers=gente["aa"])
+    p = (
+        await client.get(f"/api/v1/athletes/{gente['athleteId']}/progress", headers=gente["aa"])
+    ).json()
+    ex = p["exercises"][0]
+    e1rm = estimate_e1rm(20, 10, 2, 1.1)
+    assert ex["variantOf"] == "Curl competicion"
+    assert ex["points"][0]["e1rmKg"] == round(e1rm, 1)
+    assert ex["points"][0]["competitionE1rmKg"] == round(e1rm / 0.8, 1)

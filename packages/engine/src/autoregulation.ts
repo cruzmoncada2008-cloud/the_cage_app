@@ -129,8 +129,13 @@ export function planExercise(
     setNote,
     addReason,
     why: why.join(REASON_SEPARATOR),
-    e1rm: e1rm(last.weightKg, last.reps, last.rir),
-    e1rmNext: e1rm(loadKg, clamp(last.reps, exercise.repLo, exercise.repHi), exercise.targetRir),
+    e1rm: e1rm(last.weightKg, last.reps, last.rir, exercise.repCurve),
+    e1rmNext: e1rm(
+      loadKg,
+      clamp(last.reps, exercise.repLo, exercise.repHi),
+      exercise.targetRir,
+      exercise.repCurve,
+    ),
     policyVersion: POLICY_VERSION,
   };
 }

@@ -146,6 +146,9 @@ class Exercise(DomainModel):
     target_rir: int
     #: Salto mínimo de carga disponible, en kg (mancuernas 2.5, cable 1.25…).
     load_increment_kg: float
+    #: Curva de reps para el 1RM estimado. 1 = la del movimiento de
+    #: competición; > 1 = cada rep cuesta más (pausa larga, tempo).
+    rep_curve: float = 1.0
     last: LastPerformance
 
 
