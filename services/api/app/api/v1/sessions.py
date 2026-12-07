@@ -274,6 +274,7 @@ async def log_sets(body: SetLogBatch, ts: ReadableSession, session: SessionDep) 
         row.reps = item.reps
         row.rpe = item.rpe
         row.sub_sets = item.sub_sets
+        row.load_note = item.load_note
         row.done = item.done
         row.skip_reason = item.skip_reason
         row.logged_at = item.logged_at or datetime.now(UTC)
@@ -372,7 +373,12 @@ async def exercise_history(
                 other_block=past_ts.mesocycle_id != ts.mesocycle_id,
                 target_rir=target_rir_for(past_mex, past_ts.week_number, past_ts.is_deload),
                 sets=[
-                    HistorySetOut(weight_kg=log.weight_kg, reps=log.reps, sub_sets=log.sub_sets)
+                    HistorySetOut(
+                        weight_kg=log.weight_kg,
+                        reps=log.reps,
+                        sub_sets=log.sub_sets,
+                        load_note=log.load_note,
+                    )
                     for log in sorted(past.set_logs, key=lambda log: log.idx)
                     if log.done
                 ],
@@ -506,6 +512,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
                         logged_rpe=s.logged_rpe,
                         done=s.done,
                         logged_sub_sets=s.logged_sub_sets,
+                        logged_load_note=logs[s.index].load_note if s.index in logs else None,
                         skip_reason=logs[s.index].skip_reason if s.index in logs else None,
                         logged_at=logs[s.index].logged_at if s.index in logs else None,
                         **_scheme_range(scheme, s.index),
@@ -561,6 +568,7 @@ def _backoff_out(se: SessionExercise) -> list[PlannedSetOut]:
                 logged_reps=log.reps if log is not None else None,
                 logged_rpe=log.rpe if log is not None else None,
                 logged_sub_sets=log.sub_sets if log is not None else None,
+                logged_load_note=log.load_note if log is not None else None,
                 done=bool(log.done) if log is not None else False,
                 skip_reason=log.skip_reason if log is not None else None,
                 logged_at=log.logged_at if log is not None else None,
@@ -598,6 +606,7 @@ def _blank_sets(
                 logged_reps=log.reps if log is not None else None,
                 logged_rpe=log.rpe if log is not None else None,
                 logged_sub_sets=log.sub_sets if log is not None else None,
+                logged_load_note=log.load_note if log is not None else None,
                 done=bool(log.done) if log is not None else False,
                 skip_reason=log.skip_reason if log is not None else None,
                 logged_at=log.logged_at if log is not None else None,

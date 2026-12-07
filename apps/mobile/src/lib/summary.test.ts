@@ -33,6 +33,15 @@ describe('sessionSummary', () => {
     expect(s.minutes).toBe(65);
   });
 
+  it('un set con el peso escrito como texto cuenta como serie pero no suma tonelaje', () => {
+    const s = sessionSummary(
+      [{ muscle: 'BACK', sets: [set({ loggedWeightKg: null, targetWeightKg: 40, loggedLoadNote: 'banda verde' })] }],
+      null,
+    );
+    expect(s.tonnageKg).toBe(0);
+    expect(s.muscles).toEqual([{ muscle: 'BACK', sets: 1 }]);
+  });
+
   it('si el día se abrió mucho antes, cuenta desde el primer set', () => {
     const s = sessionSummary([{ muscle: 'BACK', sets: [set(), set({ loggedAt: '2026-11-26T18:40:00Z' })] }], '2026-11-25T09:00:00Z');
     expect(s.minutes).toBe(30);

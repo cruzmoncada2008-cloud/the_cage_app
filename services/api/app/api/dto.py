@@ -407,6 +407,8 @@ class PlannedSetOut(ApiModel):
     backoff: bool = False
     #: Las partes despues de la primera en un set con tecnica: "4+3".
     logged_sub_sets: str | None = None
+    #: El peso escrito como texto ("banda verde").
+    logged_load_note: str | None = None
     #: Motivo si el set no se hizo.
     skip_reason: str | None = None
     #: Cuando lo marco el atleta: con esto se estima cuanto duro la sesion.
@@ -507,6 +509,8 @@ class SetLogIn(ApiModel):
     reps: str | None = Field(default=None, max_length=16)
     rpe: str | None = Field(default=None, max_length=16)
     sub_sets: str | None = Field(default=None, max_length=32)
+    #: El peso escrito como texto ("banda verde"), con `weight_kg` en null.
+    load_note: str | None = Field(default=None, max_length=60)
     done: bool = False
     logged_at: datetime | None = None
     #: El set no se hizo, y por que. Obligatorio no vacio; incompatible con `done`.
@@ -514,6 +518,10 @@ class SetLogIn(ApiModel):
 
     @model_validator(mode="after")
     def _saltado_no_hecho(self) -> SetLogIn:
+        if self.load_note is not None:
+            self.load_note = self.load_note.strip() or None
+            if self.load_note is not None:
+                self.weight_kg = None
         if self.skip_reason is not None:
             self.skip_reason = self.skip_reason.strip()
             if not self.skip_reason:
@@ -550,6 +558,7 @@ class HistorySetOut(ApiModel):
     weight_kg: float | None
     reps: str | None
     sub_sets: str | None = None
+    load_note: str | None = None
 
 
 class HistoryEntryOut(ApiModel):

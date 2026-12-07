@@ -36,7 +36,8 @@ function shortDate(iso: string): string {
 
 function setText(s: HistoryEntryOut['sets'][number], unit: Unit): string {
   const parts = s.subSets ? `+${s.subSets}` : '';
-  return `${s.weightKg === null ? '—' : formatNumber(s.weightKg, unit)} × ${s.reps ?? '—'}${parts}`;
+  const load = s.loadNote ?? (s.weightKg === null ? '—' : formatNumber(s.weightKg, unit));
+  return `${load} × ${s.reps ?? '—'}${parts}`;
 }
 
 /** El set con el 1RM estimado más alto (la fórmula del motor). Sin reps legibles no compite. */

@@ -150,6 +150,7 @@ export default function WorkoutScreen() {
           loggedReps: s.loggedReps,
           loggedRpe: s.loggedRpe ?? null,
           loggedSubSets: s.loggedSubSets ?? null,
+          loggedLoadNote: s.loggedLoadNote ?? null,
           skipReason: s.skipReason ?? null,
           loggedAt: s.loggedAt ?? null,
         }),
@@ -172,7 +173,8 @@ export default function WorkoutScreen() {
           done += 1;
           // Sin ningún peso -ni registrado, ni planificado- no hay nada que
           // sumar al tonelaje: inventar un cero sería mentir sobre el volumen.
-          const kg = s.loggedWeightKg ?? s.targetWeightKg;
+          // Con el peso escrito como texto ("banda verde") tampoco.
+          const kg = s.loggedLoadNote !== null ? null : (s.loggedWeightKg ?? s.targetWeightKg);
           if (kg !== null) {
             const reps = Number.parseInt(s.loggedReps ?? '', 10);
             volumeKg += kg * (Number.isFinite(reps) ? reps : (s.targetReps ?? 0));
@@ -373,6 +375,7 @@ export default function WorkoutScreen() {
             // semana (lo que pinta la tarjeta) en vez de 0.
             targetReps: s.targetReps ?? s.repLo ?? row.exercise.repLo ?? null,
             loggedWeightKg: s.loggedWeightKg,
+            loggedLoadNote: s.loggedLoadNote,
             loggedReps: s.loggedReps,
             // El esfuerzo solo se pide en los básicos: es donde se compite y
             // donde el 1RM estimado tiene que ser fino.
@@ -647,7 +650,7 @@ export default function WorkoutScreen() {
       <DeviationSheet
         target={deviationTarget}
         unit={unit}
-        onSave={(weightKg, reps, rpe) => {
+        onSave={(weightKg, reps, rpe, loadNote) => {
           if (deviation !== null) {
             const row = resolved.find((r) => r.exercise.id === deviation.exerciseId);
             const wasDone = row?.sets.find((x) => x.index === deviation.index)?.done ?? false;
@@ -656,6 +659,7 @@ export default function WorkoutScreen() {
               weightKg,
               reps: String(reps),
               rpe,
+              loadNote,
             });
             // Registrar un set desde aquí también es terminarlo: sin peso
             // pautado es el ÚNICO camino, y sin esto el descanso no arrancaba

@@ -36,6 +36,7 @@ interface ResolvedSet {
   loggedWeightKg: number | null;
   loggedReps: string | null;
   loggedSubSets: string | null;
+  loggedLoadNote: string | null;
   done: boolean;
   backoff: boolean;
   skipReason: string | null;
@@ -201,6 +202,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
               loggedWeightKg={s.loggedWeightKg}
               loggedReps={s.loggedReps}
               loggedSubSets={s.loggedSubSets}
+              loggedLoadNote={s.loggedLoadNote}
               done={s.done}
               isNext={nextPendingIndex === s.index && !(isTech && techniqueOpen)}
               kind={exercise.backoffSets == null ? undefined : s.backoff ? 'backoff' : 'top'}

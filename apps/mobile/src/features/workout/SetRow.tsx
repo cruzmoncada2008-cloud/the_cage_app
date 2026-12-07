@@ -52,6 +52,8 @@ interface Props {
   loggedReps: string | null;
   /** Las partes tras la primera, en un set con técnica: "4+3". */
   loggedSubSets: string | null;
+  /** El peso escrito como texto ("banda verde"): sale en lugar del número. */
+  loggedLoadNote?: string | null;
   done: boolean;
   /** Es el próximo set pendiente de toda la sesión. */
   isNext: boolean;
@@ -89,6 +91,7 @@ export const SetRow = memo(function SetRow({
   loggedWeightKg,
   loggedReps,
   loggedSubSets,
+  loggedLoadNote = null,
   done,
   isNext,
   kind,
@@ -104,7 +107,11 @@ export const SetRow = memo(function SetRow({
   const hasTarget = targetWeightKg !== null && targetReps !== null;
   const loggedRepsN = loggedReps == null ? null : parseInt(loggedReps, 10);
   const weightChanged =
-    hasTarget && done && loggedWeightKg != null && Math.abs(loggedWeightKg - targetWeightKg) > 0.01;
+    hasTarget &&
+    done &&
+    loggedLoadNote === null &&
+    loggedWeightKg != null &&
+    Math.abs(loggedWeightKg - targetWeightKg) > 0.01;
   const repsChanged = hasTarget && done && loggedRepsN != null && loggedRepsN !== targetReps;
   const deviated = weightChanged || repsChanged;
 
@@ -232,9 +239,15 @@ export const SetRow = memo(function SetRow({
               ) : kind !== undefined ? (
                 <Text style={styles.kind}>{kind === 'top' ? 'TOP' : 'B-O'}</Text>
               ) : null}
-              <Text style={[styles.value, (done || skipped) && styles.valueDone, weightChanged && styles.valueChanged]}>
-                {skipped || shownWeight === null ? '—' : formatNumber(shownWeight, unit)}
-              </Text>
+              {done && loggedLoadNote !== null ? (
+                <Text style={[styles.loadNote, styles.valueDone]} numberOfLines={2}>
+                  {loggedLoadNote}
+                </Text>
+              ) : (
+                <Text style={[styles.value, (done || skipped) && styles.valueDone, weightChanged && styles.valueChanged]}>
+                  {skipped || shownWeight === null ? '—' : formatNumber(shownWeight, unit)}
+                </Text>
+              )}
               {weightChanged ? (
                 <Text style={styles.was}>{formatNumber(targetWeightKg, unit)}</Text>
               ) : null}
@@ -362,6 +375,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   valueDone: { color: color.textMuted },
+  loadNote: { color: color.text, fontSize: 13, fontWeight: '500' },
   valueChanged: { color: palette.a300 },
   was: {
     color: color.textFaint,

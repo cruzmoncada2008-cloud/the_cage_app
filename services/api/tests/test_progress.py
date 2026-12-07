@@ -284,3 +284,51 @@ async def test_la_variante_sale_con_su_curva_y_su_equivalente(
     assert ex["variantOf"] == "Curl competicion"
     assert ex["points"][0]["e1rmKg"] == round(e1rm, 1)
     assert ex["points"][0]["competitionE1rmKg"] == round(e1rm / 0.8, 1)
+
+
+@pytest.mark.asyncio
+async def test_el_peso_se_puede_escribir_como_texto(client: AsyncClient, gente: dict) -> None:
+    """Dominadas con banda: se apunta "banda verde", no un peso."""
+    meso = (await _crear_meso(client, gente, [_accesorio(gente)], total_weeks=3)).json()
+    s1 = (await _sesion(client, gente, meso["id"])).json()
+    se = s1["exercises"][0]["id"]
+    r = await client.post(
+        f"/api/v1/sessions/{s1['id']}/sets",
+        headers=gente["aa"],
+        json={
+            "sets": [
+                {
+                    "clientId": str(uuid.uuid4()),
+                    "sessionExerciseId": se,
+                    "index": 0,
+                    # Con texto, el peso no cuenta aunque venga.
+                    "weightKg": 20.0,
+                    "loadNote": "  banda verde ",
+                    "reps": "8",
+                    "done": True,
+                }
+            ]
+        },
+    )
+    assert r.status_code == 200, r.text
+
+    hoy = (await client.get(f"/api/v1/sessions/{s1['id']}", headers=gente["aa"])).json()
+    set0 = hoy["exercises"][0]["sets"][0]
+    assert (set0["loggedLoadNote"], set0["loggedWeightKg"]) == ("banda verde", None)
+
+    await client.post(f"/api/v1/sessions/{s1['id']}/complete", headers=gente["aa"])
+    s2 = (await _sesion(client, gente, meso["id"], semana=2)).json()
+    historial = (
+        await client.get(
+            f"/api/v1/sessions/{s2['id']}/exercises/{s2['exercises'][0]['id']}/history",
+            headers=gente["aa"],
+        )
+    ).json()
+    assert historial[0]["sets"][0]["loadNote"] == "banda verde"
+
+    # Cuenta como serie hecha, pero sin peso no suma tonelaje ni fuerza.
+    p = (
+        await client.get(f"/api/v1/athletes/{gente['athleteId']}/progress", headers=gente["aa"])
+    ).json()
+    assert p["weeks"][-1]["hardSets"] >= 1
+    assert p["exercises"] == []

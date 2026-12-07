@@ -174,6 +174,10 @@ class SetLog(Base, TimestampMixin):
     reps: Mapped[str | None] = mapped_column(String(16), nullable=True)
     rpe: Mapped[str | None] = mapped_column(String(16), nullable=True)
     sub_sets: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    #: Lo que se escribio en el peso cuando no es un numero: "banda verde" en
+    #: unas dominadas asistidas. Va con `weight_kg` en NULL, asi que ni el motor
+    #: ni el tonelaje ni el e1RM lo cuentan: es solo para leerlo.
+    load_note: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
     done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 

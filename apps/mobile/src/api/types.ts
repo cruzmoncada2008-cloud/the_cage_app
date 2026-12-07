@@ -236,6 +236,8 @@ export interface PlannedSetOut {
   backoff: boolean;
   /** Las partes después de la primera en un set con técnica: "4+3". */
   loggedSubSets?: string | null;
+  /** El peso escrito como texto ("banda verde"), con `loggedWeightKg` en null. */
+  loggedLoadNote?: string | null;
   /** Por qué no se hizo. Un set saltado va con `done` en false. */
   skipReason?: string | null;
   /** ISO 8601: cuándo lo marcó el atleta. */
@@ -331,6 +333,8 @@ export interface SetLogIn {
   reps: string | null;
   rpe: string | null;
   subSets: string | null;
+  /** El peso escrito como texto ("banda verde"). Va con `weightKg` en null. */
+  loadNote?: string | null;
   done: boolean;
   /** ISO 8601. Cuándo lo marcó el atleta, no cuándo llegó al servidor. */
   loggedAt: string | null;
@@ -477,7 +481,13 @@ export interface HistoryEntryOut {
   otherBlock: boolean;
   targetRir: number;
   /** Solo los sets hechos, en orden. */
-  sets: { weightKg: number | null; reps: string | null; subSets: string | null }[];
+  sets: {
+    weightKg: number | null;
+    reps: string | null;
+    subSets: string | null;
+    /** El peso escrito como texto ("banda verde"). */
+    loadNote?: string | null;
+  }[];
   feedback: Feedback | null;
 }
 

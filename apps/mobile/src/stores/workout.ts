@@ -49,6 +49,8 @@ interface LocalMark {
   rpe: string | null;
   /** Las partes tras la primera en un set con técnica: "4+3". */
   subSets: string | null;
+  /** El peso escrito como texto ("banda verde"), con `weightKg` en null. */
+  loadNote: string | null;
   /** El set no se hizo, y por qué. */
   skipReason: string | null;
   /** ISO 8601: cuándo se marcó. */
@@ -90,6 +92,7 @@ interface WorkoutState {
       reps: string | null;
       rpe: string | null;
       subSets?: string | null;
+      loadNote?: string | null;
     },
   ) => Promise<void>;
   /** Marca esos sets como no hechos, con su motivo. Motivo null los devuelve a pendientes. */
@@ -153,6 +156,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
           reps: s.reps,
           rpe: s.rpe,
           subSets: s.subSets,
+          loadNote: s.loadNote ?? null,
           skipReason: s.skipReason ?? null,
           loggedAt: s.loggedAt,
         };
@@ -206,6 +210,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       reps: current?.reps ?? String(targetReps),
       rpe: current?.rpe ?? null,
       subSets: current?.subSets ?? null,
+      loadNote: current?.loadNote ?? null,
       skipReason: null,
       loggedAt: new Date().toISOString(),
     };
@@ -225,6 +230,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       reps: patch.reps,
       rpe: patch.rpe,
       subSets: patch.subSets ?? null,
+      loadNote: patch.loadNote ?? null,
       skipReason: null,
       loggedAt: new Date().toISOString(),
     };
@@ -241,6 +247,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       reps: null,
       rpe: null,
       subSets: null,
+      loadNote: null,
       skipReason: reason,
       loggedAt: new Date().toISOString(),
     };
@@ -296,6 +303,7 @@ async function persist(
     reps: mark.reps,
     rpe: mark.rpe,
     subSets: mark.subSets,
+    loadNote: mark.loadNote,
     done: mark.done,
     loggedAt: mark.loggedAt,
     skipReason: mark.skipReason,
@@ -333,6 +341,7 @@ export function resolveSet(
     loggedReps: string | null;
     loggedRpe: string | null;
     loggedSubSets: string | null;
+    loggedLoadNote: string | null;
     skipReason: string | null;
     loggedAt: string | null;
   },
@@ -342,6 +351,7 @@ export function resolveSet(
   loggedReps: string | null;
   loggedRpe: string | null;
   loggedSubSets: string | null;
+  loggedLoadNote: string | null;
   skipReason: string | null;
   loggedAt: string | null;
 } {
@@ -353,6 +363,7 @@ export function resolveSet(
     loggedReps: mark.reps,
     loggedRpe: mark.rpe,
     loggedSubSets: mark.subSets,
+    loggedLoadNote: mark.loadNote,
     skipReason: mark.skipReason,
     loggedAt: mark.loggedAt,
   };

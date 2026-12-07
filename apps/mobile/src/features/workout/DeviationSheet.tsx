@@ -51,6 +51,8 @@ export interface DeviationTarget {
   targetWeightKg: number | null;
   targetReps: number | null;
   loggedWeightKg: number | null;
+  /** El peso escrito como texto ("banda verde"), si lo hay. */
+  loggedLoadNote?: string | null;
   loggedReps: string | null;
   /** Básico: se ofrece apuntar el RIR/RPE del set. */
   isBasic?: boolean;
@@ -78,8 +80,11 @@ const REASONS = ['Dolor o molestia', 'Sin tiempo', 'Máquina ocupada', 'Fatiga']
 interface Props {
   target: DeviationTarget | null;
   unit: Unit;
-  /** `rpe` es null si no lo apuntó: es opcional. */
-  onSave: (weightKg: number, reps: number, rpe: string | null) => void;
+  /**
+   * `rpe` es null si no lo apuntó: es opcional. Con el peso escrito como texto
+   * ("banda verde"), `weightKg` es null y el texto va en `loadNote`.
+   */
+  onSave: (weightKg: number | null, reps: number, rpe: string | null, loadNote: string | null) => void;
   /** No se hizo: el motivo y si vale para todo lo que queda del ejercicio. */
   onSkip: (reason: string, wholeExercise: boolean) => void;
   /** Quita el "no se hizo": el set vuelve a pendiente. */
@@ -92,6 +97,8 @@ interface Props {
 
 export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose }: Props) {
   const [weightText, setWeightText] = useState('');
+  /** El peso se escribe con letras: "banda verde" en unas dominadas asistidas. */
+  const [asText, setAsText] = useState(false);
   const [reps, setReps] = useState(0);
   const [error, setError] = useState(false);
   const [skipping, setSkipping] = useState(false);
@@ -184,7 +191,9 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
     if (!target) return;
     const startKg = target.loggedWeightKg ?? target.targetWeightKg;
     const startReps = parseInt(target.loggedReps ?? '', 10);
-    setWeightText(startKg === null ? '' : formatNumber(startKg, unit));
+    const note = target.loggedLoadNote ?? null;
+    setAsText(note !== null);
+    setWeightText(note ?? (startKg === null ? '' : formatNumber(startKg, unit)));
     setReps(Number.isFinite(startReps) ? startReps : (target.targetReps ?? 0));
     setError(false);
     setSkipping(target.skipReason !== null || target.startSkip === true);
@@ -213,14 +222,15 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
 
   function save() {
     if (!target) return;
-    const kg = parseWeightInput(weightText, unit);
-    if (kg == null || reps < 1) {
+    const note = weightText.trim();
+    const kg = asText ? null : parseWeightInput(weightText, unit);
+    if ((asText ? note === '' : kg == null) || reps < 1) {
       setError(true);
       shake();
       return;
     }
     const effort = target.isBasic && rpe !== null ? String(rpe) : null;
-    dismiss(() => onSave(kg, reps, effort));
+    dismiss(() => onSave(kg, reps, effort, asText ? note.slice(0, 60) : null));
   }
 
   return (
@@ -378,24 +388,52 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
               </Pressable>
             </View>
 
-            <Text style={styles.fieldLabel}>Peso que usaste ({unit})</Text>
+            <View style={styles.weightHead}>
+              <Text style={styles.fieldLabel}>
+                {asText ? 'Carga que usaste (texto)' : `Peso que usaste (${unit})`}
+              </Text>
+              {/* Dominadas o fondos con banda: lo que se apunta es la banda. */}
+              <Pressable
+                onPress={() => {
+                  setAsText((v) => !v);
+                  setWeightText('');
+                  setError(false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={asText ? 'Escribir un peso' : 'Escribir texto en vez de peso'}
+                hitSlop={8}
+                style={[styles.scaleItem, asText && styles.chipOn]}
+              >
+                <Text style={[styles.chipText, asText && styles.chipTextOn]}>
+                  {asText ? '123' : 'Abc'}
+                </Text>
+              </Pressable>
+            </View>
             <Animated.View style={shakeStyle}>
             <TextInput
+              // La clave cambia el teclado al alternar: sin remontar, Android
+              // se queda con el teclado anterior.
+              key={asText ? 'texto' : 'peso'}
               value={weightText}
               onChangeText={(t) => {
                 setWeightText(t);
                 setError(false);
               }}
-              keyboardType="decimal-pad"
-              inputMode="decimal"
+              keyboardType={asText ? 'default' : 'decimal-pad'}
+              inputMode={asText ? 'text' : 'decimal'}
+              maxLength={asText ? 60 : undefined}
+              placeholder={asText ? 'Banda verde, lastre 10 kg…' : undefined}
+              placeholderTextColor={color.textFaint}
               returnKeyType="done"
-              accessibilityLabel={`Peso usado en ${unit}`}
+              accessibilityLabel={asText ? 'Carga usada, en texto' : `Peso usado en ${unit}`}
               style={[styles.input, error && styles.inputError]}
             />
             </Animated.View>
             {error ? (
               <Text style={styles.error}>
-                Escribe un peso válido y al menos una repetición.
+                {asText
+                  ? 'Escribe la carga y al menos una repetición.'
+                  : 'Escribe un peso válido y al menos una repetición.'}
               </Text>
             ) : null}
 
@@ -617,6 +655,7 @@ const styles = StyleSheet.create({
   chipText: { color: color.textMuted, fontSize: 13 },
   chipTextOn: { color: color.text, fontWeight: '600' },
   effortHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  weightHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   scaleToggle: { flexDirection: 'row', gap: space.xs },
   scaleItem: {
     borderWidth: 1,

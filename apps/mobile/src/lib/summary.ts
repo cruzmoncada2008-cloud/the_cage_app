@@ -11,6 +11,8 @@ interface SummarySet {
   targetReps: number | null;
   loggedWeightKg: number | null;
   loggedReps: string | null;
+  /** El peso escrito como texto ("banda verde"): ese set no suma tonelaje. */
+  loggedLoadNote?: string | null;
   /** ISO 8601: cuándo lo marcó el atleta. */
   loggedAt: string | null;
 }
@@ -40,7 +42,7 @@ export function sessionSummary(
   for (const { muscle, sets } of exercises) {
     for (const s of sets) {
       if (!s.done) continue;
-      const kg = s.loggedWeightKg ?? s.targetWeightKg;
+      const kg = s.loggedLoadNote != null ? null : (s.loggedWeightKg ?? s.targetWeightKg);
       const parsed = Number.parseInt(s.loggedReps ?? '', 10);
       const reps = Number.isFinite(parsed) ? parsed : (s.targetReps ?? 0);
       if (kg !== null) tonnageKg += kg * reps;

@@ -146,4 +146,6 @@ async def test_las_partes_del_set_viajan_aparte_de_las_reps(
         f"{API}/sessions/{s2['id']}/exercises/{s2['exercises'][0]['id']}/history",
         headers=entorno["aa"],
     )
-    assert hist.json()[0]["sets"] == [{"weightKg": 60.0, "reps": "8", "subSets": "4+3"}]
+    assert hist.json()[0]["sets"] == [
+        {"weightKg": 60.0, "reps": "8", "subSets": "4+3", "loadNote": None}
+    ]
