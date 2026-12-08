@@ -14,6 +14,7 @@ Quien puede que:
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -23,13 +24,17 @@ from app.api.deps import NO_ENCONTRADO, ActiveUser, SessionDep, readable_athlete
 from app.api.dto import (
     BodyIn,
     BodyOut,
+    MealIn,
+    MealOut,
+    NutritionDayOut,
     NutritionPlanIn,
     NutritionPlanOut,
     WeightIn,
     WeightOut,
 )
 from app.domain.nutrition import Phase
-from app.models import AthleteBody, BodyWeight, NutritionPlan, User, UserRole
+from app.models import AthleteBody, BodyWeight, Food, MealEntry, NutritionPlan, User, UserRole
+from app.services.nutrition import build_days, meal_out
 
 router = APIRouter(prefix="/athletes", tags=["nutricion"])
 
@@ -173,3 +178,100 @@ async def put_plan(
     row.set_by_id = user.id
     await session.commit()
     return NutritionPlanOut.model_validate(row)
+
+
+# ── Diario de comidas ────────────────────────────────────────────────────────
+
+SOLO_EL_ATLETA = HTTPException(
+    status_code=status.HTTP_403_FORBIDDEN,
+    detail="Las comidas las registra el atleta",
+)
+
+#: Un mes como maximo por consulta: la pantalla del coach pide una semana.
+MAX_DAYS = 31
+
+
+def _own_meals(user: User, athlete_id: uuid.UUID) -> None:
+    """Solo el propio atleta registra comidas. El coach las ve, no las escribe."""
+    if user.role == UserRole.ATHLETE and user.id == athlete_id:
+        return
+    if user.role == UserRole.COACH:
+        raise SOLO_EL_ATLETA
+    raise NO_ENCONTRADO
+
+
+@router.get("/{athlete_id}/nutrition/days", response_model=list[NutritionDayOut])
+async def nutrition_days(
+    athlete_id: uuid.UUID,
+    session: SessionDep,
+    user: ActiveUser,
+    start: Annotated[date, Query(alias="from")],
+    end: Annotated[date, Query(alias="to")],
+) -> list[NutritionDayOut]:
+    await readable_athlete(session, user, athlete_id)
+    if end < start or (end - start).days >= MAX_DAYS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"El rango tiene que ir de 1 a {MAX_DAYS} dias",
+        )
+    return await build_days(session, athlete_id, start, end)
+
+
+@router.post("/{athlete_id}/meals", response_model=MealOut)
+async def upsert_meal(
+    athlete_id: uuid.UUID, body: MealIn, session: SessionDep, user: ActiveUser
+) -> MealOut:
+    """Crea o reemplaza la comida de ese `clientId`.
+
+    Nunca falla por algo que cambio en el servidor despues de que el atleta la
+    registro: un alimento borrado se sigue aceptando, porque la cola del movil
+    descartaria un 4xx y la comida se perderia.
+    """
+    _own_meals(user, athlete_id)
+
+    food = await session.get(Food, body.food_id)
+    if food is None:
+        raise NO_ENCONTRADO
+
+    row = (
+        await session.execute(select(MealEntry).where(MealEntry.client_id == body.client_id))
+    ).scalar_one_or_none()
+    if row is not None and row.athlete_id != athlete_id:
+        raise NO_ENCONTRADO
+    if row is None:
+        row = MealEntry(client_id=body.client_id, athlete_id=athlete_id)
+        session.add(row)
+
+    factor = body.grams / 100
+    row.eaten_on = body.eaten_on
+    row.meal = body.meal
+    row.food_id = food.id
+    row.grams = body.grams
+    row.food_name = food.name
+    row.kcal = food.kcal * factor
+    row.protein_g = food.protein_g * factor
+    row.carbs_g = food.carbs_g * factor
+    row.fat_g = food.fat_g * factor
+    row.deleted_at = None
+    await session.commit()
+    return meal_out(row)
+
+
+@router.delete("/{athlete_id}/meals/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_meal(
+    athlete_id: uuid.UUID, client_id: str, session: SessionDep, user: ActiveUser
+) -> Response:
+    """Borrado suave. 204 siempre, tambien si no existe o ya estaba borrada:
+    el reenvio de la cola tiene que poder repetirse sin error."""
+    _own_meals(user, athlete_id)
+    row = (
+        await session.execute(
+            select(MealEntry).where(
+                MealEntry.client_id == client_id, MealEntry.athlete_id == athlete_id
+            )
+        )
+    ).scalar_one_or_none()
+    if row is not None and row.deleted_at is None:
+        row.deleted_at = datetime.now(UTC)
+        await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

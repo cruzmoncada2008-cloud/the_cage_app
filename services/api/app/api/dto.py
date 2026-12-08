@@ -972,3 +972,48 @@ class FoodsSyncOut(ApiModel):
     foods: list[FoodOut]
     #: Lo que el movil manda como `since` la proxima vez.
     server_time: datetime
+
+
+class MealIn(ApiModel):
+    """Una comida, tal como la manda la cola del movil.
+
+    Solo `foodId` y gramos: las macros las calcula el servidor desde el
+    alimento, para que nadie mande numeros inventados.
+    """
+
+    client_id: str = Field(min_length=1, max_length=36)
+    #: La fecha LOCAL del telefono.
+    eaten_on: date
+    meal: str = Field(pattern="^(desayuno|almuerzo|cena|merienda)$")
+    food_id: uuid.UUID
+    grams: float = Field(gt=0, le=5000)
+
+
+class MealOut(ApiModel):
+    client_id: str
+    eaten_on: date
+    meal: str
+    food_id: uuid.UUID
+    food_name: str
+    grams: float
+    kcal: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+
+
+class MacrosOut(ApiModel):
+    kcal: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+
+
+class NutritionDayOut(ApiModel):
+    day: date
+    #: Hubo al menos un set hecho ese dia (hora de Managua).
+    training_day: bool
+    #: None si falta el perfil corporal o el peso: la app pide llenarlos.
+    targets: MacrosOut | None
+    totals: MacrosOut
+    meals: list[MealOut]
