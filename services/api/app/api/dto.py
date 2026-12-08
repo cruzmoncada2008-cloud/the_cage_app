@@ -937,3 +937,38 @@ class NutritionPlanIn(ApiModel):
 
 class NutritionPlanOut(NutritionPlanIn):
     pass
+
+
+class PortionIO(ApiModel):
+    """Una medida casera: "1 taza" = 180 g."""
+
+    label: str = Field(min_length=1, max_length=40)
+    grams: float = Field(gt=0, le=2000)
+
+
+class FoodIn(ApiModel):
+    """Un alimento. Los valores son por 100 g."""
+
+    name: str = Field(min_length=1, max_length=120)
+    kcal: float = Field(ge=0, le=900)
+    protein_g: float = Field(ge=0, le=100)
+    carbs_g: float = Field(ge=0, le=100)
+    fat_g: float = Field(ge=0, le=100)
+    portions: list[PortionIO] = Field(default_factory=list, max_length=6)
+
+
+class FoodOut(FoodIn):
+    id: uuid.UUID
+    #: Para que el movil busque sin tildes con la misma regla que el servidor.
+    name_norm: str
+    source: str
+    updated_at: datetime
+    #: Solo puede venir en true en una sincronizacion con `since`: es como el
+    #: movil se entera de que tiene que quitarlo de su copia.
+    deleted: bool = False
+
+
+class FoodsSyncOut(ApiModel):
+    foods: list[FoodOut]
+    #: Lo que el movil manda como `since` la proxima vez.
+    server_time: datetime
