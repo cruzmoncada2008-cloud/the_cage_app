@@ -903,6 +903,17 @@ class BodyIn(ApiModel):
     #: Lo que se mueve FUERA del gym. El entreno ya se suma aparte.
     activity_level: ActivityLevel
 
+    @field_validator("birthdate")
+    @classmethod
+    def _edad_posible(cls, v: date) -> date:
+        """Entre 10 y 100 años. Un dedazo en el año (2096, 1896) daria una edad
+        negativa o absurda, y de ahi metas de calorias negativas."""
+        hoy = date.today()
+        edad = hoy.year - v.year - ((hoy.month, hoy.day) < (v.month, v.day))
+        if not 10 <= edad <= 100:
+            raise ValueError("La fecha de nacimiento tiene que dar entre 10 y 100 años")
+        return v
+
 
 class BodyOut(BodyIn):
     pass

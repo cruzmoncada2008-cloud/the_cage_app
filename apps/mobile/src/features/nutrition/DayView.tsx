@@ -8,7 +8,7 @@
 
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import type { NutritionDayOut } from '@/api/types';
@@ -26,6 +26,7 @@ import {
   mealMacros,
   shiftDay,
   sumMacros,
+  viewDay,
 } from '@/lib/nutrition';
 import { color, palette, radius, space, type } from '@/theme/tokens';
 
@@ -41,7 +42,11 @@ const MEAL_LABEL: Record<MealSlot, string> = {
 
 export function DayView({ athleteId }: { athleteId: string }) {
   const sync = useSync((s) => s.sync);
-  const [day, setDay] = useState(localDay());
+  // null = hoy (ver viewDay): la fecha no se congela al montar la pestaña.
+  const [selected, setSelected] = useState<string | null>(null);
+  const day = viewDay(selected);
+  const today = localDay();
+  const goTo = (next: string) => setSelected(next === localDay() ? null : next);
   const [meals, setMeals] = useState<LocalMeal[]>([]);
   const [info, setInfo] = useState<Record<string, NutritionDayOut>>({});
   const [adding, setAdding] = useState<MealSlot | null>(null);
@@ -65,13 +70,18 @@ export function DayView({ athleteId }: { athleteId: string }) {
     [athleteId, loadLocal],
   );
 
-  // Al entrar a la pestaña: la última semana.
-  useFocusEffect(
-    useCallback(() => {
-      const today = localDay();
-      void refresh(shiftDay(today, -6), today);
-    }, [refresh]),
-  );
+  // Al entrar a la pestaña y al volver la app del fondo: la última semana.
+  const refreshWeek = useCallback(() => {
+    const now = localDay();
+    void refresh(shiftDay(now, -6), now);
+  }, [refresh]);
+  useFocusEffect(refreshWeek);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshWeek();
+    });
+    return () => sub.remove();
+  }, [refreshWeek]);
 
   // Al moverse a un día que no se trajo todavía. Hoy ya lo trae el foco.
   useEffect(() => {
@@ -81,6 +91,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
 
   const add = async (slot: MealSlot, food: LocalFood, grams: number) => {
     const clientId = newClientId();
+    const day = viewDay(selected);
     await saveLocalMeal({
       clientId,
       eatenOn: day,
@@ -114,7 +125,6 @@ export function DayView({ athleteId }: { athleteId: string }) {
     ]);
   };
 
-  const today = localDay();
   const dayInfo = info[day];
   const totals = sumMacros(meals);
   const targets = dayInfo?.targets ?? null;
@@ -127,7 +137,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
           athleteId={athleteId}
           onSaved={() => {
             setEditingBody(false);
-            void refresh(shiftDay(today, -6), today);
+            refreshWeek();
           }}
         />
         <Pressable onPress={() => setEditingBody(false)} accessibilityRole="button">
@@ -141,7 +151,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
     <View style={styles.section}>
       <View style={styles.dayNav}>
         <Pressable
-          onPress={() => setDay(shiftDay(day, -1))}
+          onPress={() => goTo(shiftDay(day, -1))}
           accessibilityRole="button"
           accessibilityLabel="Día anterior"
           hitSlop={12}
@@ -155,7 +165,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
           ) : null}
         </View>
         <Pressable
-          onPress={() => day < today && setDay(shiftDay(day, 1))}
+          onPress={() => day < today && goTo(shiftDay(day, 1))}
           disabled={day >= today}
           accessibilityRole="button"
           accessibilityLabel="Día siguiente"

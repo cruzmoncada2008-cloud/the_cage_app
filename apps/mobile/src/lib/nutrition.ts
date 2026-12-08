@@ -153,3 +153,24 @@ export function textToPortions(text: string): Portion[] | null {
   }
   return out;
 }
+
+/**
+ * El día que muestra la pantalla. `null` = hoy, calculado cada vez que se
+ * pregunta: si se guardara la fecha al montar, una app abierta toda la noche
+ * apuntaría el desayuno en el día anterior.
+ */
+export function viewDay(selected: string | null, now: Date = new Date()): string {
+  return selected ?? localDay(now);
+}
+
+/** Los cuatro valores por 100 g escritos a mano. null si falta o sobra algo. */
+export function parsePer100(fields: Record<keyof Macros, string>): Macros | null {
+  const out = {} as Macros;
+  for (const key of ['kcal', 'proteinG', 'carbsG', 'fatG'] as const) {
+    const raw = fields[key].trim().replace(',', '.');
+    const n = Number(raw);
+    if (raw === '' || !Number.isFinite(n) || n < 0) return null;
+    out[key] = n;
+  }
+  return out;
+}

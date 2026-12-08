@@ -9,7 +9,7 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { ApiError } from '@/api/client';
 import { createFood, deleteFood, syncFoods, updateFood } from '@/api/endpoints';
 import type { FoodIn, FoodOut } from '@/api/types';
-import { normalizeName, portionsToText, textToPortions } from '@/lib/nutrition';
+import { normalizeName, parsePer100, portionsToText, textToPortions } from '@/lib/nutrition';
 import { useRemote } from '@/lib/remote';
 import { color, palette, radius, space, type } from '@/theme/tokens';
 
@@ -85,10 +85,8 @@ function FoodForm({ food, onDone }: { food: FoodOut | null; onDone: () => void }
   const save = async () => {
     const parsed = textToPortions(portions);
     if (parsed === null) return setMessage('Porciones: "1 taza=180; 1 unidad=50".');
-    const values = Object.fromEntries(
-      Object.entries(nums).map(([k, v]) => [k, Number(v.replace(',', '.'))]),
-    ) as Record<keyof typeof nums, number>;
-    if (!name.trim() || Object.values(values).some((v) => !(v >= 0))) {
+    const values = parsePer100(nums);
+    if (!name.trim() || values === null) {
       return setMessage('Falta el nombre o algún valor por 100 g.');
     }
     const body: FoodIn = { name: name.trim(), ...values, portions: parsed };

@@ -63,6 +63,12 @@ function BodyForm({
     if (!/^\d{4}-\d{2}-\d{2}$/.test(birthdate)) {
       return setMessage('La fecha de nacimiento va como AAAA-MM-DD.');
     }
+    // La misma regla que el servidor: entre 10 y 100 años.
+    const [by, bm, bd] = birthdate.split('-').map(Number) as [number, number, number];
+    const now = new Date();
+    const age =
+      now.getFullYear() - by - (now.getMonth() + 1 < bm || (now.getMonth() + 1 === bm && now.getDate() < bd) ? 1 : 0);
+    if (!(age >= 10 && age <= 100)) return setMessage('Revisa la fecha de nacimiento: el año parece mal.');
     if (!(heightCm >= 100 && heightCm <= 250)) return setMessage('La altura va en cm (100–250).');
     if (kg !== null && !(kg >= 20 && kg <= 400)) return setMessage('El peso va en kg (20–400).');
     if (initial === null && kg === null) return setMessage('Apunta tu peso de hoy.');

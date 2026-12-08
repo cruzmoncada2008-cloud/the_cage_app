@@ -5,11 +5,13 @@ import {
   mealMacros,
   mergeDay,
   normalizeName,
+  parsePer100,
   pendingMealIds,
   portionsToText,
   shiftDay,
   sumMacros,
   textToPortions,
+  viewDay,
 } from './nutrition';
 
 describe('normalizeName', () => {
@@ -116,5 +118,34 @@ describe('portionsToText y textToPortions', () => {
     expect(textToPortions('=180')).toBeNull();
     expect(textToPortions('1 taza=0')).toBeNull();
     expect(textToPortions('1 taza=mucho')).toBeNull();
+  });
+});
+
+describe('viewDay', () => {
+  it('sin día elegido es HOY al momento de preguntar, no al montar la pantalla', () => {
+    expect(viewDay(null, new Date(2026, 11, 8, 23, 50))).toBe('2026-12-08');
+    // La pantalla quedó abierta toda la noche: a la mañana siguiente, "hoy" es el 9.
+    expect(viewDay(null, new Date(2026, 11, 9, 7, 0))).toBe('2026-12-09');
+  });
+
+  it('un día elegido a mano se queda', () => {
+    expect(viewDay('2026-12-05', new Date(2026, 11, 9, 7, 0))).toBe('2026-12-05');
+  });
+});
+
+describe('parsePer100', () => {
+  it('acepta coma decimal y cero escrito', () => {
+    expect(parsePer100({ kcal: '130', proteinG: '2,7', carbsG: '28', fatG: '0' })).toEqual({
+      kcal: 130,
+      proteinG: 2.7,
+      carbsG: 28,
+      fatG: 0,
+    });
+  });
+
+  it('un campo vacío o que no es número es un error, no un cero', () => {
+    expect(parsePer100({ kcal: '', proteinG: '2', carbsG: '28', fatG: '0' })).toBeNull();
+    expect(parsePer100({ kcal: '130', proteinG: 'x', carbsG: '28', fatG: '0' })).toBeNull();
+    expect(parsePer100({ kcal: '-1', proteinG: '2', carbsG: '28', fatG: '0' })).toBeNull();
   });
 });

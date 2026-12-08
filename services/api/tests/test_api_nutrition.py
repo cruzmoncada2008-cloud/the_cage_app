@@ -145,3 +145,18 @@ async def test_el_atleta_no_toca_su_plan(
     )
     assert r.status_code == 403
     assert r.json()["detail"] == "Las metas las ajusta tu coach"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("nacimiento", ["2096-06-15", "1896-06-15", "2024-01-01"])
+async def test_fecha_de_nacimiento_imposible_422(
+    client: AsyncClient,
+    mundo,  # noqa: F811
+    nacimiento: str,
+) -> None:
+    """Un dedazo en el año daria una edad negativa o de 130 años, y de ahi
+    metas de calorias negativas."""
+    r = await client.put(
+        _url(mundo, "body"), headers=mundo.aa, json={**CUERPO, "birthdate": nacimiento}
+    )
+    assert r.status_code == 422
