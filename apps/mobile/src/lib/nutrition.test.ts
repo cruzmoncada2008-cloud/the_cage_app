@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   type LocalMeal,
+  localDay,
   mealMacros,
   mergeDay,
   normalizeName,
   pendingMealIds,
+  shiftDay,
   sumMacros,
 } from './nutrition';
 
@@ -76,5 +78,19 @@ describe('mergeDay', () => {
     const byId = Object.fromEntries(out.map((m) => [m.clientId, m.grams]));
     // "vieja" ya no está pendiente ni en el servidor: alguien la borró en otro lado.
     expect(byId).toEqual({ subida: 100, editada: 250, 'sin-subir': 80 });
+  });
+});
+
+describe('localDay y shiftDay', () => {
+  it('usa la fecha LOCAL del teléfono, no la UTC', () => {
+    // 8 de diciembre, 20:30 hora local: en UTC-6 ya es el 9.
+    expect(localDay(new Date(2026, 11, 8, 20, 30))).toBe('2026-12-08');
+    expect(localDay(new Date(2026, 0, 5, 0, 5))).toBe('2026-01-05');
+  });
+
+  it('mueve días cruzando meses y años', () => {
+    expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
+    expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28');
+    expect(shiftDay('2026-12-08', -6)).toBe('2026-12-02');
   });
 });

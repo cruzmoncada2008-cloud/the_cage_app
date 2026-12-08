@@ -112,3 +112,20 @@ export function mergeDay(
   for (const id of pending.deletes) byId.delete(id);
   return [...byId.values()];
 }
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+/**
+ * YYYY-MM-DD en la hora LOCAL del teléfono. No `toISOString()`: eso da la
+ * fecha UTC, y en Managua (UTC−6) una cena de las 8 de la noche caería en el
+ * día siguiente.
+ */
+export function localDay(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** `day` ± `days` días, en calendario (sin horas de por medio). */
+export function shiftDay(day: string, days: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  return localDay(new Date(y, m - 1, d + days));
+}

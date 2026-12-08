@@ -32,6 +32,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { PressScale } from '@/components/PressScale';
 import { CARD_IN, EASE_OUT, haptic } from '@/lib/motion';
+import { BodyPanel } from '@/features/nutrition/BodyForm';
 import { RecordsPanel } from '@/features/records/RecordsPanel';
 import { useSession } from '@/stores/session';
 import { THEME_KEY, type ThemePref, color, radius, space, themePref } from '@/theme/tokens';
@@ -210,6 +211,14 @@ export default function SettingsScreen() {
                 />
               ))}
             </View>
+          </View>
+        ) : null}
+
+        {isAthlete && user !== null && user !== undefined ? (
+          <View style={styles.group}>
+            <Text style={styles.groupTitle}>Perfil corporal</Text>
+            <Text style={styles.groupHelp}>Con esto se calculan tus metas de comida.</Text>
+            <BodyPanel athleteId={user.id} />
           </View>
         ) : null}
 

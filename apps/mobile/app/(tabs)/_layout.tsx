@@ -68,6 +68,17 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="nutrition"
+        options={{
+          // El coach la ve en la ficha de cada atleta, no como pestaña propia.
+          title: 'Comida',
+          href: isCoach ? null : '/nutrition',
+          tabBarIcon: ({ color: c, size, focused }) => (
+            <TabIcon name="restaurant-outline" color={c} size={size} focused={focused} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="exercises"
         options={{
           title: 'Ejercicios',
