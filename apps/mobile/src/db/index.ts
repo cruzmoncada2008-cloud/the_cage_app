@@ -191,6 +191,44 @@ async function migrate(database: SQLite.SQLiteDatabase): Promise<void> {
       PRAGMA user_version = 5;
     `);
   }
+
+  if (current < 6) {
+    // Nutrición. `foods` es la copia del catálogo del gym, para buscar
+    // alimentos sin señal; `meal_entries` es el diario de este teléfono, para
+    // ver los totales del día sin señal. La verdad está en el servidor: ver
+    // `src/sync/nutrition.ts`.
+    await database.execAsync(`
+      CREATE TABLE IF NOT EXISTS foods (
+        id         TEXT PRIMARY KEY,
+        name       TEXT NOT NULL,
+        name_norm  TEXT NOT NULL,
+        source     TEXT NOT NULL,
+        kcal       REAL NOT NULL,
+        protein_g  REAL NOT NULL,
+        carbs_g    REAL NOT NULL,
+        fat_g      REAL NOT NULL,
+        portions   TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS ix_foods_name_norm ON foods (name_norm);
+
+      CREATE TABLE IF NOT EXISTS meal_entries (
+        client_id TEXT PRIMARY KEY,
+        eaten_on  TEXT NOT NULL,
+        meal      TEXT NOT NULL,
+        food_id   TEXT NOT NULL,
+        food_name TEXT NOT NULL,
+        grams     REAL NOT NULL,
+        kcal      REAL NOT NULL,
+        protein_g REAL NOT NULL,
+        carbs_g   REAL NOT NULL,
+        fat_g     REAL NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS ix_meal_entries_eaten_on ON meal_entries (eaten_on);
+
+      PRAGMA user_version = 6;
+    `);
+  }
 }
 
 /* ── Cache de la sesion del servidor ──────────────────────────────────────── */

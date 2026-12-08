@@ -22,12 +22,25 @@
  */
 
 import { ApiError } from '@/api/client';
-import { completeSession, pushFeedback, pushSets } from '@/api/endpoints';
+import {
+  completeSession,
+  deleteMeal,
+  postWeight,
+  pushFeedback,
+  pushMeal,
+  pushSets,
+} from '@/api/endpoints';
 import { openDb } from '@/db';
-import type { FeedbackIn, SetLogIn } from '@/api/types';
+import type { FeedbackIn, MealIn, SetLogIn, WeightIn } from '@/api/types';
 import type { UnsentRow } from '@/lib/unsent';
 
-export type QueueKind = 'sets' | 'feedback' | 'complete';
+export type QueueKind =
+  | 'sets'
+  | 'feedback'
+  | 'complete'
+  | 'meal_upsert'
+  | 'meal_delete'
+  | 'weight';
 
 interface QueueRow {
   id: number;
@@ -94,6 +107,22 @@ export async function enqueueFeedback(
 
 export async function enqueueComplete(sessionId: string): Promise<void> {
   await enqueue('complete', sessionId, { sessionId });
+}
+
+/**
+ * Comidas y pesos. Van por la misma cola que los sets para que una comida
+ * apuntada sin señal no se pierda; el servidor deduplica por `clientId`.
+ */
+export async function enqueueMeal(athleteId: string, body: MealIn): Promise<void> {
+  await enqueue('meal_upsert', body.clientId, { athleteId, body });
+}
+
+export async function enqueueMealDelete(athleteId: string, clientId: string): Promise<void> {
+  await enqueue('meal_delete', clientId, { athleteId, clientId });
+}
+
+export async function enqueueWeight(athleteId: string, body: WeightIn): Promise<void> {
+  await enqueue('weight', body.clientId, { athleteId, body });
 }
 
 // ── Vaciar ──────────────────────────────────────────────────────────────────
@@ -216,6 +245,24 @@ async function send(row: QueueRow): Promise<void> {
     case 'complete': {
       const { sessionId } = payload as unknown as { sessionId: string };
       await completeSession(sessionId);
+      return;
+    }
+    case 'meal_upsert': {
+      const { athleteId, body } = payload as unknown as { athleteId: string; body: MealIn };
+      await pushMeal(athleteId, body);
+      return;
+    }
+    case 'meal_delete': {
+      const { athleteId, clientId } = payload as unknown as {
+        athleteId: string;
+        clientId: string;
+      };
+      await deleteMeal(athleteId, clientId);
+      return;
+    }
+    case 'weight': {
+      const { athleteId, body } = payload as unknown as { athleteId: string; body: WeightIn };
+      await postWeight(athleteId, body);
       return;
     }
   }

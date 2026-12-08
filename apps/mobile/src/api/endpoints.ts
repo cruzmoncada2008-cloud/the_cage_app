@@ -10,15 +10,25 @@ import { clearTokens, getTokens, saveTokens, saveUser } from '@/api/session';
 import type {
   AthleteCardOut,
   AthleteSummaryOut,
+  BodyIn,
+  BodyOut,
   CoachOverviewOut,
   CurrentSessionOut,
   ExerciseCatalogOut,
   ExerciseVariantIn,
   FeedbackIn,
+  FoodIn,
+  FoodOut,
+  FoodsSyncOut,
   HistoryEntryOut,
+  MealIn,
+  MealOut,
   MesocycleIn,
   MesocycleOut,
   MesocycleSummaryOut,
+  NutritionDayOut,
+  NutritionPlanIn,
+  NutritionPlanOut,
   OneRepMaxIn,
   OneRepMaxOut,
   ProgressOut,
@@ -30,6 +40,8 @@ import type {
   SyncResult,
   TokenPair,
   UserOut,
+  WeightIn,
+  WeightOut,
 } from '@/api/types';
 
 // ── Autenticación ───────────────────────────────────────────────────────────
@@ -278,4 +290,71 @@ export async function athleteSummary(
   athleteId: string,
 ): Promise<AthleteSummaryOut> {
   return request<AthleteSummaryOut>(`/coach/athletes/${athleteId}/summary`);
+}
+
+// ── Nutrición ───────────────────────────────────────────────────────────────
+
+export async function getBody(athleteId: string): Promise<BodyOut | null> {
+  return request<BodyOut | null>(`/athletes/${athleteId}/body`);
+}
+
+export async function putBody(athleteId: string, body: BodyIn): Promise<BodyOut> {
+  return request<BodyOut>(`/athletes/${athleteId}/body`, { method: 'PUT', body });
+}
+
+export async function postWeight(athleteId: string, body: WeightIn): Promise<WeightOut> {
+  return request<WeightOut>(`/athletes/${athleteId}/weights`, { method: 'POST', body });
+}
+
+export async function listWeights(athleteId: string, limit = 30): Promise<WeightOut[]> {
+  return request<WeightOut[]>(`/athletes/${athleteId}/weights?limit=${limit}`);
+}
+
+export async function getNutritionPlan(athleteId: string): Promise<NutritionPlanOut> {
+  return request<NutritionPlanOut>(`/athletes/${athleteId}/nutrition-plan`);
+}
+
+export async function putNutritionPlan(
+  athleteId: string,
+  body: NutritionPlanIn,
+): Promise<NutritionPlanOut> {
+  return request<NutritionPlanOut>(`/athletes/${athleteId}/nutrition-plan`, {
+    method: 'PUT',
+    body,
+  });
+}
+
+/** Días YYYY-MM-DD, ambos incluidos, 31 como máximo. */
+export async function nutritionDays(
+  athleteId: string,
+  from: string,
+  to: string,
+): Promise<NutritionDayOut[]> {
+  return request<NutritionDayOut[]>(`/athletes/${athleteId}/nutrition/days?from=${from}&to=${to}`);
+}
+
+export async function pushMeal(athleteId: string, body: MealIn): Promise<MealOut> {
+  return request<MealOut>(`/athletes/${athleteId}/meals`, { method: 'POST', body });
+}
+
+export async function deleteMeal(athleteId: string, clientId: string): Promise<void> {
+  return request<void>(`/athletes/${athleteId}/meals/${clientId}`, { method: 'DELETE' });
+}
+
+/** Sin `since`, el catálogo entero; con `since`, lo que cambió (borrados incluidos). */
+export async function syncFoods(since: string | null): Promise<FoodsSyncOut> {
+  const query = since === null ? '' : `?since=${encodeURIComponent(since)}`;
+  return request<FoodsSyncOut>(`/foods${query}`);
+}
+
+export async function createFood(body: FoodIn): Promise<FoodOut> {
+  return request<FoodOut>('/foods', { method: 'POST', body });
+}
+
+export async function updateFood(foodId: string, body: FoodIn): Promise<FoodOut> {
+  return request<FoodOut>(`/foods/${foodId}`, { method: 'PUT', body });
+}
+
+export async function deleteFood(foodId: string): Promise<void> {
+  return request<void>(`/foods/${foodId}`, { method: 'DELETE' });
 }

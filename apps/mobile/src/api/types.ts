@@ -567,3 +567,102 @@ export interface OneRepMaxOut {
   /** True si es la vigente de ese ejercicio: la más reciente por fecha. */
   current: boolean;
 }
+
+// ── Nutrición ───────────────────────────────────────────────────────────────
+
+export type Sex = 'm' | 'f';
+export type ActivityLevel = 'sedentario' | 'poco_activo' | 'activo' | 'muy_activo';
+export type NutritionPhase = 'mantener' | 'volumen' | 'definicion';
+
+export interface BodyIn {
+  sex: Sex;
+  /** YYYY-MM-DD */
+  birthdate: string;
+  heightCm: number;
+  /** Lo que se mueve FUERA del gym. */
+  activityLevel: ActivityLevel;
+}
+export type BodyOut = BodyIn;
+
+export interface WeightIn {
+  clientId: string;
+  measuredOn: string;
+  kg: number;
+}
+export interface WeightOut {
+  measuredOn: string;
+  kg: number;
+}
+
+/** null = lo calcula la app. */
+export interface NutritionPlanOut {
+  phase: NutritionPhase;
+  trainingKcal: number | null;
+  trainingProteinG: number | null;
+  trainingCarbsG: number | null;
+  trainingFatG: number | null;
+  restKcal: number | null;
+  restProteinG: number | null;
+  restCarbsG: number | null;
+  restFatG: number | null;
+}
+export type NutritionPlanIn = NutritionPlanOut;
+
+export interface PortionIO {
+  label: string;
+  grams: number;
+}
+
+/** Valores por 100 g. */
+export interface FoodIn {
+  name: string;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  portions: PortionIO[];
+}
+export interface FoodOut extends FoodIn {
+  id: string;
+  nameNorm: string;
+  source: 'incap' | 'custom';
+  updatedAt: string;
+  /** Solo en una sincronización con `since`: hay que quitarlo de la copia. */
+  deleted: boolean;
+}
+export interface FoodsSyncOut {
+  foods: FoodOut[];
+  /** Lo que se manda como `since` la próxima vez. */
+  serverTime: string;
+}
+
+export interface MealIn {
+  clientId: string;
+  eatenOn: string;
+  meal: 'desayuno' | 'almuerzo' | 'cena' | 'merienda';
+  foodId: string;
+  grams: number;
+}
+export interface MealOut extends MealIn {
+  foodName: string;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+export interface MacrosOut {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+export interface NutritionDayOut {
+  day: string;
+  trainingDay: boolean;
+  /** null si falta el perfil corporal o el peso. */
+  targets: MacrosOut | null;
+  totals: MacrosOut;
+  meals: MealOut[];
+}
