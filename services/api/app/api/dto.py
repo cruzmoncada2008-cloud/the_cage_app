@@ -17,6 +17,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.core.security import MIN_PASSWORD_LENGTH
+from app.domain.nutrition import ActivityLevel, Phase, Sex
 from app.domain.schemas import Aggressiveness, Exercise, Feedback, MuscleGroup
 from app.models.training import Technique, TrainingGoal
 
@@ -888,3 +889,51 @@ class OneRepMaxOut(ApiModel):
     #: True si es la vigente de ese ejercicio. La calcula el servidor: es la
     #: mas reciente por fecha, y el cliente no deberia tener que deducirlo.
     current: bool = False
+
+
+# ── Nutricion ────────────────────────────────────────────────────────────────
+
+
+class BodyIn(ApiModel):
+    """Lo que hace falta para calcular el gasto. Lo llena el atleta o su coach."""
+
+    sex: Sex
+    birthdate: date
+    height_cm: float = Field(ge=100, le=250)
+    #: Lo que se mueve FUERA del gym. El entreno ya se suma aparte.
+    activity_level: ActivityLevel
+
+
+class BodyOut(BodyIn):
+    pass
+
+
+class WeightIn(ApiModel):
+    #: Generado por el telefono: reenviar el mismo peso desde la cola no lo
+    #: duplica.
+    client_id: str = Field(min_length=1, max_length=36)
+    measured_on: date
+    kg: float = Field(ge=20, le=400)
+
+
+class WeightOut(ApiModel):
+    measured_on: date
+    kg: float
+
+
+class NutritionPlanIn(ApiModel):
+    """La fase y lo que el coach fija a mano. Omitido o null = lo calcula la app."""
+
+    phase: Phase = Phase.MANTENER
+    training_kcal: int | None = Field(default=None, ge=0, le=10000)
+    training_protein_g: int | None = Field(default=None, ge=0, le=1000)
+    training_carbs_g: int | None = Field(default=None, ge=0, le=2000)
+    training_fat_g: int | None = Field(default=None, ge=0, le=1000)
+    rest_kcal: int | None = Field(default=None, ge=0, le=10000)
+    rest_protein_g: int | None = Field(default=None, ge=0, le=1000)
+    rest_carbs_g: int | None = Field(default=None, ge=0, le=2000)
+    rest_fat_g: int | None = Field(default=None, ge=0, le=1000)
+
+
+class NutritionPlanOut(NutritionPlanIn):
+    pass

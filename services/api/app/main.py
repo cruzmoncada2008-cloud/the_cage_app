@@ -19,7 +19,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from app.api.v1 import admin, auth, catalog, coach, mesocycles, records, sessions
+from app.api.v1 import admin, auth, catalog, coach, mesocycles, nutrition, records, sessions
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.db.session import dispose_engine
@@ -64,6 +64,7 @@ for router in (
     coach.router,
     catalog.router,
     mesocycles.router,
+    nutrition.router,
     records.router,
     sessions.router,
 ):

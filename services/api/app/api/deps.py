@@ -174,6 +174,30 @@ async def coach_leads_athlete(
     return found.scalar_one_or_none() is not None
 
 
+async def readable_athlete(session: AsyncSession, user: User, athlete_id: uuid.UUID) -> User:
+    """El atleta, si este usuario tiene derecho a ver sus datos.
+
+    Lo ven el propio atleta, el coach que lo lleva y el admin. Lo usan las
+    marcas, el progreso y la nutricion.
+
+    404 y no 403 para lo ajeno: un 403 confirmaria que ese atleta existe.
+    """
+    if user.role == UserRole.ATHLETE:
+        if user.id != athlete_id:
+            raise NO_ENCONTRADO
+        return user
+
+    athlete = await session.get(User, athlete_id)
+    if athlete is None or athlete.role != UserRole.ATHLETE:
+        raise NO_ENCONTRADO
+
+    if user.role == UserRole.ADMIN:
+        return athlete
+    if not await coach_leads_athlete(session, user.id, athlete_id):
+        raise NO_ENCONTRADO
+    return athlete
+
+
 async def readable_mesocycle(
     mesocycle_id: uuid.UUID, session: SessionDep, user: ActiveUser
 ) -> Mesocycle:

@@ -28,7 +28,7 @@ from app.api.deps import (
     NO_ENCONTRADO,
     ActiveUser,
     SessionDep,
-    coach_leads_athlete,
+    readable_athlete,
 )
 from app.api.dto import OneRepMaxIn, OneRepMaxOut, ProgressOut
 from app.models import ExerciseCatalog, OneRepMax, User, UserRole
@@ -43,27 +43,6 @@ SOLO_LECTURA = HTTPException(
 )
 
 
-async def _readable_athlete(session: SessionDep, user: User, athlete_id: uuid.UUID) -> User:
-    """El atleta, si este usuario tiene derecho a ver sus marcas.
-
-    404 y no 403 para lo ajeno: un 403 confirmaria que ese atleta existe.
-    """
-    if user.role == UserRole.ATHLETE:
-        if user.id != athlete_id:
-            raise NO_ENCONTRADO
-        return user
-
-    athlete = await session.get(User, athlete_id)
-    if athlete is None or athlete.role != UserRole.ATHLETE:
-        raise NO_ENCONTRADO
-
-    if user.role == UserRole.ADMIN:
-        return athlete
-    if not await coach_leads_athlete(session, user.id, athlete_id):
-        raise NO_ENCONTRADO
-    return athlete
-
-
 async def _writable_athlete(session: SessionDep, user: User, athlete_id: uuid.UUID) -> User:
     """Igual, pero para escribir. El atleta recibe 403, no 404.
 
@@ -72,7 +51,7 @@ async def _writable_athlete(session: SessionDep, user: User, athlete_id: uuid.UU
     """
     if user.role == UserRole.ATHLETE:
         raise SOLO_LECTURA if user.id == athlete_id else NO_ENCONTRADO
-    return await _readable_athlete(session, user, athlete_id)
+    return await readable_athlete(session, user, athlete_id)
 
 
 def _to_out(row: OneRepMax, catalog: ExerciseCatalog, current: bool) -> OneRepMaxOut:
@@ -96,7 +75,7 @@ async def progress(athlete_id: uuid.UUID, session: SessionDep, user: ActiveUser)
     Vive aqui y no en el panel del coach porque tiene los mismos permisos que
     las marcas: el atleta tambien mira su progreso.
     """
-    await _readable_athlete(session, user, athlete_id)
+    await readable_athlete(session, user, athlete_id)
     sets = await done_sets(session, athlete_id)
     return ProgressOut.model_validate(build_progress(sets, datetime.now(UTC).date()))
 
@@ -118,7 +97,7 @@ async def list_records(
     la pantalla de programar. Con `onlyCurrent=false` sale el historial
     completo, que es lo que necesita la de ver progresion.
     """
-    await _readable_athlete(session, user, athlete_id)
+    await readable_athlete(session, user, athlete_id)
 
     rows = (
         (
