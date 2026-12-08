@@ -14,6 +14,7 @@ Backend de **The Cage 2.0**. Fase 2.
 | `app/domain/alerts.py` — reglas de alerta | **Hecho**, 18 tests puros |
 | `app/services/analytics.py` + panel del coach | **Hecho**, 9 tests de API |
 | `scripts/seed_exercises.py` — 50 ejercicios | **Hecho**, idempotente |
+| `scripts/seed_foods.py` — ~150 alimentos del INCAP | **Hecho**, idempotente |
 | Cola de sincronización del móvil | **Hecho** (`apps/mobile/src/sync/`) |
 | Membresías, rol admin y panel web | **Hecho**, 33 tests |
 
@@ -162,6 +163,7 @@ El `Dockerfile` y el `fly.toml` de este directorio ya están configurados.
 
 ```powershell
 python -m scripts.seed_exercises
+python -m scripts.seed_foods
 ```
 
 Siembra 50 ejercicios del sistema, visibles para todos los coaches. Es

@@ -48,6 +48,7 @@ WORKDIR /srv
 COPY --chown=cage:cage app ./app
 COPY --chown=cage:cage migrations ./migrations
 COPY --chown=cage:cage scripts ./scripts
+COPY --chown=cage:cage data ./data
 COPY --chown=cage:cage alembic.ini pyproject.toml ./
 
 USER cage

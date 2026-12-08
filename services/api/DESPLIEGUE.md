@@ -76,6 +76,7 @@ gimnasio entero.
 
 ```powershell
 fly ssh console --command "python -m scripts.seed_exercises"
+fly ssh console --command "python -m scripts.seed_foods"
 fly ssh console --pty --command "python -m scripts.create_admin"
 ```
 
