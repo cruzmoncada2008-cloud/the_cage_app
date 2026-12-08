@@ -52,8 +52,13 @@ async def test_seed_es_idempotente(session: AsyncSession) -> None:
     assert await seed_session(session) == (n, 0)
     assert await seed_session(session) == (0, n)
 
+    # Solo los codigos del CSV: otros tests dejan filas INCAP de prueba
+    # confirmadas en la base compartida.
+    codigos = [f.source_code for f in load_csv()]
     total = await session.scalar(
-        select(func.count()).select_from(Food).where(Food.source == "incap")
+        select(func.count())
+        .select_from(Food)
+        .where(Food.source == "incap", Food.source_code.in_(codigos))
     )
     assert total == n
 
