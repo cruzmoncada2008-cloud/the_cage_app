@@ -33,3 +33,17 @@ describe('unsentFor', () => {
     expect(unsentFor([{ kind: 'complete', payload: { sessionId: 's1' } }], 's2').completed).toBe(false);
   });
 });
+
+describe('unsentFor con comidas en la cola', () => {
+  it('las comidas y los pesos no cuentan como nada de la sesión', () => {
+    const u = unsentFor(
+      [
+        { kind: 'meal_upsert', payload: { athleteId: 'a', body: { clientId: 'm1' } } },
+        { kind: 'meal_delete', payload: { athleteId: 'a', clientId: 'm2' } },
+        { kind: 'weight', payload: { athleteId: 'a', body: { clientId: 'w1' } } },
+      ],
+      's1',
+    );
+    expect(u).toEqual({ sets: {}, feedback: {}, completed: false });
+  });
+});

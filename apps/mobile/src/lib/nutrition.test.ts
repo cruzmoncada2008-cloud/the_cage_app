@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type LocalMeal,
+  mealMacros,
+  mergeDay,
+  normalizeName,
+  pendingMealIds,
+  sumMacros,
+} from './nutrition';
+
+describe('normalizeName', () => {
+  it('quita tildes, mayúsculas y espacios de más, igual que el servidor', () => {
+    expect(normalizeName('  Plátano   MADURO ')).toBe('platano maduro');
+    expect(normalizeName('PLÁTANO')).toBe('platano');
+    expect(normalizeName('Ñame')).toBe('name');
+  });
+});
+
+describe('mealMacros', () => {
+  it('escala los valores por 100 g a los gramos comidos, con un decimal', () => {
+    expect(mealMacros({ kcal: 130, proteinG: 2.7, carbsG: 28, fatG: 0.3 }, 180)).toEqual({
+      kcal: 234,
+      proteinG: 4.9,
+      carbsG: 50.4,
+      fatG: 0.5,
+    });
+  });
+});
+
+describe('sumMacros', () => {
+  it('suma y redondea a un decimal', () => {
+    expect(
+      sumMacros([
+        { kcal: 100.04, proteinG: 1.11, carbsG: 2, fatG: 0 },
+        { kcal: 50, proteinG: 1.11, carbsG: 0, fatG: 0.5 },
+      ]),
+    ).toEqual({ kcal: 150, proteinG: 2.2, carbsG: 2, fatG: 0.5 });
+    expect(sumMacros([])).toEqual({ kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 });
+  });
+});
+
+const meal = (clientId: string, grams = 100): LocalMeal => ({
+  clientId,
+  eatenOn: '2026-12-08',
+  meal: 'almuerzo',
+  foodId: 'f1',
+  foodName: 'Arroz',
+  grams,
+  kcal: grams,
+  proteinG: 0,
+  carbsG: 0,
+  fatG: 0,
+});
+
+describe('pendingMealIds', () => {
+  it('separa lo que falta subir de lo que falta borrar, e ignora lo demás', () => {
+    const p = pendingMealIds([
+      { kind: 'meal_upsert', payload: { athleteId: 'a', body: { clientId: 'm1' } } },
+      { kind: 'meal_delete', payload: { athleteId: 'a', clientId: 'm2' } },
+      { kind: 'sets', payload: { sessionId: 's1', sets: [] } },
+      { kind: 'weight', payload: { athleteId: 'a', body: { clientId: 'w1' } } },
+    ]);
+    expect([...p.upserts]).toEqual(['m1']);
+    expect([...p.deletes]).toEqual(['m2']);
+  });
+});
+
+describe('mergeDay', () => {
+  it('lo del servidor, más lo pendiente de subir (gana lo local), menos lo pendiente de borrar', () => {
+    const server = [meal('subida', 100), meal('editada', 100), meal('borrada', 100)];
+    const local = [meal('editada', 250), meal('sin-subir', 80), meal('vieja', 50)];
+    const out = mergeDay(server, local, {
+      upserts: new Set(['editada', 'sin-subir']),
+      deletes: new Set(['borrada']),
+    });
+    const byId = Object.fromEntries(out.map((m) => [m.clientId, m.grams]));
+    // "vieja" ya no está pendiente ni en el servidor: alguien la borró en otro lado.
+    expect(byId).toEqual({ subida: 100, editada: 250, 'sin-subir': 80 });
+  });
+});

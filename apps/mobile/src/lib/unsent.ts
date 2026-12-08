@@ -9,7 +9,7 @@
 import type { FeedbackIn, SetLogIn } from '@/api/types';
 
 export interface UnsentRow {
-  kind: 'sets' | 'feedback' | 'complete';
+  kind: 'sets' | 'feedback' | 'complete' | 'meal_upsert' | 'meal_delete' | 'weight';
   payload: unknown;
 }
 

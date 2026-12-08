@@ -1,0 +1,114 @@
+/**
+ * Las cuentas de la comida que el teléfono hace sin red.
+ *
+ * Sin React ni SQLite, para poder probarlas con vitest. Las macros que cuentan
+ * de verdad las calcula el servidor; estas son las que se pintan mientras la
+ * comida sigue en la cola, y salen iguales porque usan los mismos valores por
+ * 100 g del catálogo.
+ */
+
+import type { UnsentRow } from '@/lib/unsent';
+
+export const MEALS = ['desayuno', 'almuerzo', 'cena', 'merienda'] as const;
+export type MealSlot = (typeof MEALS)[number];
+
+export interface Macros {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+export interface LocalMeal extends Macros {
+  clientId: string;
+  /** YYYY-MM-DD, la fecha local del teléfono. */
+  eatenOn: string;
+  meal: MealSlot;
+  foodId: string;
+  foodName: string;
+  grams: number;
+}
+
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+/**
+ * Minúsculas, sin tildes y sin espacios de más. La misma regla que
+ * `normalize_name` del servidor (`app/models/nutrition.py`): si cambia una,
+ * cambia la otra, o "platano" dejará de encontrar "Plátano".
+ */
+export function normalizeName(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Valores por 100 g → lo que aportan `grams` gramos. */
+export function mealMacros(per100: Macros, grams: number): Macros {
+  const f = grams / 100;
+  return {
+    kcal: round1(per100.kcal * f),
+    proteinG: round1(per100.proteinG * f),
+    carbsG: round1(per100.carbsG * f),
+    fatG: round1(per100.fatG * f),
+  };
+}
+
+export function sumMacros(items: Macros[]): Macros {
+  const t = items.reduce(
+    (acc, m) => ({
+      kcal: acc.kcal + m.kcal,
+      proteinG: acc.proteinG + m.proteinG,
+      carbsG: acc.carbsG + m.carbsG,
+      fatG: acc.fatG + m.fatG,
+    }),
+    { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 },
+  );
+  return {
+    kcal: round1(t.kcal),
+    proteinG: round1(t.proteinG),
+    carbsG: round1(t.carbsG),
+    fatG: round1(t.fatG),
+  };
+}
+
+export interface PendingMeals {
+  upserts: Set<string>;
+  deletes: Set<string>;
+}
+
+/** Las comidas que siguen en la cola, por `clientId`. */
+export function pendingMealIds(rows: UnsentRow[]): PendingMeals {
+  const out: PendingMeals = { upserts: new Set(), deletes: new Set() };
+  for (const row of rows) {
+    if (row.kind === 'meal_upsert') {
+      const p = row.payload as { body?: { clientId?: string } };
+      if (p.body?.clientId) out.upserts.add(p.body.clientId);
+    } else if (row.kind === 'meal_delete') {
+      const p = row.payload as { clientId?: string };
+      if (p.clientId) out.deletes.add(p.clientId);
+    }
+  }
+  return out;
+}
+
+/**
+ * El día que se pinta: lo que dice el servidor, más lo que el teléfono tiene
+ * y todavía no subió (esa versión gana), menos lo que el teléfono borró y
+ * todavía no avisó. Una comida local que ya no está pendiente ni en el
+ * servidor se descarta: el servidor es la verdad una vez que la cola pasó.
+ */
+export function mergeDay(
+  server: LocalMeal[],
+  local: LocalMeal[],
+  pending: PendingMeals,
+): LocalMeal[] {
+  const byId = new Map<string, LocalMeal>();
+  for (const m of server) byId.set(m.clientId, m);
+  for (const m of local) if (pending.upserts.has(m.clientId)) byId.set(m.clientId, m);
+  for (const id of pending.deletes) byId.delete(id);
+  return [...byId.values()];
+}
