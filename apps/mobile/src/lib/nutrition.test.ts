@@ -6,8 +6,10 @@ import {
   mergeDay,
   normalizeName,
   pendingMealIds,
+  portionsToText,
   shiftDay,
   sumMacros,
+  textToPortions,
 } from './nutrition';
 
 describe('normalizeName', () => {
@@ -92,5 +94,27 @@ describe('localDay y shiftDay', () => {
     expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
     expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28');
     expect(shiftDay('2026-12-08', -6)).toBe('2026-12-02');
+  });
+});
+
+describe('portionsToText y textToPortions', () => {
+  it('ida y vuelta, con coma decimal y espacios', () => {
+    const p = [
+      { label: '1 taza', grams: 180 },
+      { label: '1/2 taza', grams: 90.5 },
+    ];
+    expect(textToPortions(portionsToText(p))).toEqual(p);
+    expect(textToPortions(' 1 taza = 180 ;1 unidad=50,5; ')).toEqual([
+      { label: '1 taza', grams: 180 },
+      { label: '1 unidad', grams: 50.5 },
+    ]);
+    expect(textToPortions('')).toEqual([]);
+  });
+
+  it('rechaza lo mal escrito en vez de guardar basura', () => {
+    expect(textToPortions('1 taza')).toBeNull();
+    expect(textToPortions('=180')).toBeNull();
+    expect(textToPortions('1 taza=0')).toBeNull();
+    expect(textToPortions('1 taza=mucho')).toBeNull();
   });
 });

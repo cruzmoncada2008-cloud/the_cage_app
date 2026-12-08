@@ -129,3 +129,27 @@ export function shiftDay(day: string, days: number): string {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return localDay(new Date(y, m - 1, d + days));
 }
+
+export interface Portion {
+  label: string;
+  grams: number;
+}
+
+/** Porciones → "1 taza=180; 1 unidad=50", para editarlas en un solo campo. */
+export function portionsToText(portions: Portion[]): string {
+  return portions.map((p) => `${p.label}=${p.grams}`).join('; ');
+}
+
+/** Lo inverso. null si algo está mal escrito: mejor avisar que guardar basura. */
+export function textToPortions(text: string): Portion[] | null {
+  const out: Portion[] = [];
+  for (const part of text.split(';').map((s) => s.trim()).filter(Boolean)) {
+    const i = part.lastIndexOf('=');
+    if (i < 1) return null;
+    const label = part.slice(0, i).trim();
+    const grams = Number(part.slice(i + 1).trim().replace(',', '.'));
+    if (!label || !(grams > 0)) return null;
+    out.push({ label, grams });
+  }
+  return out;
+}
