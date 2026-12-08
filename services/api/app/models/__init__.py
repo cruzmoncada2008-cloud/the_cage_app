@@ -13,6 +13,15 @@ from app.models.logging import (
     SetLog,
     TrainingSession,
 )
+from app.models.nutrition import (
+    AthleteBody,
+    BodyWeight,
+    Food,
+    FoodSource,
+    MealEntry,
+    MealSlot,
+    NutritionPlan,
+)
 from app.models.training import (
     DEFAULT_REST_SECONDS,
     ExerciseCatalog,
@@ -36,15 +45,22 @@ from app.models.user import (
 
 __all__ = [
     "DEFAULT_REST_SECONDS",
+    "AthleteBody",
+    "BodyWeight",
     "Base",
     "CoachAthlete",
     "ExerciseCatalog",
     "ExerciseFeedback",
+    "Food",
+    "FoodSource",
+    "MealEntry",
+    "MealSlot",
     "Membership",
     "Mesocycle",
     "MesocycleDay",
     "MesocycleExercise",
     "MesocycleStatus",
+    "NutritionPlan",
     "OneRepMax",
     "OneRepMaxSource",
     "Prescription",

@@ -10,6 +10,7 @@ Una validacion en Pydantic, no.
 from __future__ import annotations
 
 import uuid
+from datetime import date
 
 import pytest
 from alembic import command
@@ -22,6 +23,8 @@ from app.domain.policy import POLICY_VERSION
 from app.models import (
     CoachAthlete,
     ExerciseCatalog,
+    Food,
+    MealEntry,
     Mesocycle,
     MesocycleExercise,
     Prescription,
@@ -31,17 +34,23 @@ from app.models import (
     User,
     UserRole,
 )
+from app.models.nutrition import normalize_name
 from tests.conftest import _alembic_config
 
 EXPECTED_TABLES = {
     "alembic_version",
+    "athlete_bodies",
+    "body_weights",
     "coach_athletes",
     "exercise_catalog",
     "exercise_feedback",
+    "foods",
+    "meal_entries",
     "memberships",
     "mesocycle_days",
     "mesocycle_exercises",
     "mesocycles",
+    "nutrition_plans",
     "one_rep_maxes",
     "prescriptions",
     "refresh_tokens",
@@ -481,3 +490,60 @@ async def test_las_claves_foraneas_estan_activas(session: AsyncSession) -> None:
     """
     result = await session.execute(text("PRAGMA foreign_keys"))
     assert result.scalar() == 1
+
+
+# ── Nutricion ────────────────────────────────────────────────────────────────
+
+
+def test_normalize_name() -> None:
+    """La busqueda del movil usa la misma regla: "platano" encuentra "Plátano"."""
+    assert normalize_name("  Plátano   MADURO ") == "platano maduro"
+    assert normalize_name("Ñame") == "name"
+
+
+def _food() -> Food:
+    return Food(
+        name="Arroz blanco cocido",
+        name_norm="arroz blanco cocido",
+        source="custom",
+        kcal=130,
+        protein_g=2.7,
+        carbs_g=28,
+        fat_g=0.3,
+        portions=[{"label": "1 taza", "grams": 180}],
+    )
+
+
+def _meal(athlete: User, food: Food, grams: float = 180) -> MealEntry:
+    return MealEntry(
+        client_id=str(uuid.uuid4()),
+        athlete=athlete,
+        eaten_on=date(2026, 12, 8),
+        meal="almuerzo",
+        food=food,
+        grams=grams,
+        food_name=food.name,
+        kcal=234,
+        protein_g=4.9,
+        carbs_g=50.4,
+        fat_g=0.5,
+    )
+
+
+@pytest.mark.asyncio
+async def test_una_comida_no_puede_tener_cero_gramos(session: AsyncSession) -> None:
+    session.add(_meal(_user(), _food(), grams=0))
+    with pytest.raises(IntegrityError):
+        await session.flush()
+
+
+@pytest.mark.asyncio
+async def test_un_alimento_con_comidas_no_se_borra_de_verdad(session: AsyncSession) -> None:
+    """Los alimentos se borran de forma suave. Un DELETE real dejaria huerfano
+    el historial de comidas, y la base tiene que impedirlo."""
+    food = _food()
+    session.add(_meal(_user(), food))
+    await session.flush()
+    await session.delete(food)
+    with pytest.raises(IntegrityError):
+        await session.flush()
