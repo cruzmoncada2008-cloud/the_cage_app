@@ -676,6 +676,18 @@ export interface NutritionDayOut {
   activities: ActivityOut[];
   /** Lo que suman las actividades a la meta del día. */
   activityKcal: number;
+  micros: MicrosOut;
+}
+
+/** Lo que suman las comidas del día cuyo alimento tiene el dato. */
+export interface MicrosOut {
+  fiberG: number;
+  calciumMg: number;
+  ironMg: number;
+  vitaminCMg: number;
+  sodiumMg: number;
+  /** Cuántas comidas traen micronutrientes: el total es "al menos". */
+  mealsWithData: number;
 }
 
 export interface WaterOut {

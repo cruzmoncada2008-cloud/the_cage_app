@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import type { ActivityCatalogOut, ActivityIn, FastingIO, WaterOut } from '@/api/types';
+import type { ActivityCatalogOut, ActivityIn, FastingIO, MicrosOut, WaterOut } from '@/api/types';
 import { Chip } from '@/components/Chip';
 import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
@@ -253,6 +253,44 @@ export function AddActivitySheet({
   );
 }
 
+// ── Micronutrientes ──────────────────────────────────────────────────────────
+
+/** Referencias para un adulto (valores de etiqueta). Solo orientan. */
+type MicroKey = keyof Omit<MicrosOut, 'mealsWithData'>;
+const MICRO_ROWS: { key: MicroKey; label: string; unit: string; ref: string }[] = [
+  { key: 'fiberG', label: 'Fibra', unit: 'g', ref: '25–38 g' },
+  { key: 'calciumMg', label: 'Calcio', unit: 'mg', ref: '1000 mg' },
+  { key: 'ironMg', label: 'Hierro', unit: 'mg', ref: '8–18 mg' },
+  { key: 'vitaminCMg', label: 'Vitamina C', unit: 'mg', ref: '75–90 mg' },
+  { key: 'sodiumMg', label: 'Sodio', unit: 'mg', ref: 'menos de 2300 mg' },
+];
+
+export function MicrosCard({ micros, meals }: { micros: MicrosOut; meals: number }) {
+  if (micros.mealsWithData === 0) return null;
+  return (
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <Ionicons name="leaf-outline" size={18} color={color.accent} />
+        <Text style={styles.title}>Micronutrientes</Text>
+      </View>
+      {MICRO_ROWS.map((r) => (
+        <View key={r.key} style={styles.microRow}>
+          <Text style={styles.listName}>{r.label}</Text>
+          <Text style={styles.value}>
+            {micros[r.key]} {r.unit}
+          </Text>
+          <Text style={[styles.muted, styles.microRef]}>{r.ref}</Text>
+        </View>
+      ))}
+      {micros.mealsWithData < meals ? (
+        <Text style={styles.muted}>
+          Con dato: {micros.mealsWithData} de {meals} comidas. El total es "al menos".
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 // ── Ayuno ────────────────────────────────────────────────────────────────────
 
 const GOALS = [12, 14, 16, 18];
@@ -383,6 +421,8 @@ const styles = StyleSheet.create({
     borderBottomColor: color.border,
   },
   listName: { color: color.text, fontSize: 15, flex: 1 },
+  microRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  microRef: { width: 112, textAlign: 'right' },
   pressed: { backgroundColor: color.rowHighlight },
   link: { color: color.accent, fontSize: 13, paddingVertical: space.xs },
   sheetTitle: {

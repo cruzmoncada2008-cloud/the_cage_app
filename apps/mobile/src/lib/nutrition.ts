@@ -374,3 +374,36 @@ export function recipePer100(
     fatG: per100(sum.fatG),
   };
 }
+
+interface CsvDay {
+  day: string;
+  trainingDay: boolean;
+  targets: Macros | null;
+  totals: Macros;
+  waterMl: number;
+  activityKcal: number;
+  micros: { fiberG: number; sodiumMg: number };
+}
+
+/** Un resumen por día para abrir en una hoja de cálculo. Sin comas en los valores. */
+export function daysToCsv(days: CsvDay[]): string {
+  const head =
+    'fecha,tipo,kcal,proteina_g,carbos_g,grasa_g,meta_kcal,meta_proteina_g,agua_ml,actividades_kcal,fibra_g,sodio_mg';
+  const rows = days.map((d) =>
+    [
+      d.day,
+      d.trainingDay ? 'entreno' : 'descanso',
+      d.totals.kcal,
+      d.totals.proteinG,
+      d.totals.carbsG,
+      d.totals.fatG,
+      d.targets?.kcal ?? '',
+      d.targets?.proteinG ?? '',
+      d.waterMl,
+      d.activityKcal,
+      d.micros.fiberG,
+      d.micros.sodiumMg,
+    ].join(','),
+  );
+  return [head, ...rows].join('\n');
+}

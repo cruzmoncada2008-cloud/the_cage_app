@@ -5,6 +5,7 @@ import {
   bmi,
   bmiLabel,
   copyMeal,
+  daysToCsv,
   fastElapsed,
   mergeEntries,
   pendingTracking,
@@ -338,5 +339,21 @@ describe('receta', () => {
   it('sin peso cocido usa la suma de los ingredientes; vacío es null', () => {
     expect(recipePer100([{ food: arroz, grams: 200 }], null)?.kcal).toBe(130);
     expect(recipePer100([], null)).toBeNull();
+  });
+});
+
+describe('exportar', () => {
+  it('una fila por día, con la meta vacía si no hay', () => {
+    const macros = { kcal: 1800.5, proteinG: 120, carbsG: 200, fatG: 60 };
+    const micros = { fiberG: 20, calciumMg: 500, ironMg: 9, vitaminCMg: 40, sodiumMg: 1500, mealsWithData: 3 };
+    const csv = daysToCsv([
+      { day: '2026-12-08', trainingDay: true, targets: macros, totals: macros, waterMl: 2000, activityKcal: 300, micros },
+      { day: '2026-12-09', trainingDay: false, targets: null, totals: macros, waterMl: 0, activityKcal: 0, micros },
+    ]);
+    expect(csv.split('\n')).toEqual([
+      'fecha,tipo,kcal,proteina_g,carbos_g,grasa_g,meta_kcal,meta_proteina_g,agua_ml,actividades_kcal,fibra_g,sodio_mg',
+      '2026-12-08,entreno,1800.5,120,200,60,1800.5,120,2000,300,20,1500',
+      '2026-12-09,descanso,1800.5,120,200,60,,,0,0,20,1500',
+    ]);
   });
 });

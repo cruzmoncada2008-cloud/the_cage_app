@@ -17,11 +17,13 @@
 
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
 
 import type { ActivityCatalogOut, FastingIO, NutritionDayOut, WaterOut } from '@/api/types';
+import { ApiError } from '@/api/client';
+import { nutritionDays } from '@/api/endpoints';
 import { PressScale } from '@/components/PressScale';
 import { newClientId } from '@/db';
 import { type LocalFood, listLocalMeals, removeLocalMeal, saveLocalMeal } from '@/db/nutrition';
@@ -31,6 +33,7 @@ import {
   MEALS,
   type MealSlot,
   copyMeal,
+  daysToCsv,
   localDay,
   mergeEntries,
   pendingTracking,
@@ -57,7 +60,14 @@ import { BodyPanel } from './ProfileView';
 import { DaySummary } from './DaySummary';
 import { MealDetailSheet, MealSection } from './MealSection';
 import { TrendView } from './TrendView';
-import { ActivitiesCard, AddActivitySheet, type DayActivity, FastingCard, WaterCard } from './Tracking';
+import {
+  ActivitiesCard,
+  AddActivitySheet,
+  type DayActivity,
+  FastingCard,
+  MicrosCard,
+  WaterCard,
+} from './Tracking';
 
 const MEAL_LABEL: Record<MealSlot, string> = {
   desayuno: 'Desayuno',
@@ -83,6 +93,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
   const [addingActivity, setAddingActivity] = useState(false);
   const [fast, setFast] = useState<FastingIO | null>(null);
   const [showTrend, setShowTrend] = useState(false);
+  const [exportMsg, setExportMsg] = useState<string | null>(null);
 
   const loadLocal = useCallback(async () => {
     setMeals(await listLocalMeals(day));
@@ -220,6 +231,21 @@ export function DayView({ athleteId }: { athleteId: string }) {
     await track('fasting', 'POST', f.clientId, { ...f, endedAt: new Date().toISOString() });
   };
 
+  /** Los últimos 30 días del servidor, como CSV, al menú de compartir del teléfono. */
+  const exportCsv = async () => {
+    setExportMsg('Preparando…');
+    try {
+      const now = localDay();
+      const days = await nutritionDays(athleteId, shiftDay(now, -29), now);
+      await Share.share({ title: 'Comida - últimos 30 días', message: daysToCsv(days) });
+      setExportMsg(null);
+    } catch (e) {
+      setExportMsg(
+        e instanceof ApiError && e.offline ? 'Para exportar hace falta señal.' : 'No se pudo exportar.',
+      );
+    }
+  };
+
   const dayInfo = info[day];
   const water = mergeEntries<WaterOut>(dayInfo?.water ?? [], pendingTracking(rows, 'water'), day);
   const activities = mergeEntries<DayActivity>(
@@ -321,6 +347,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
         }}
         onUndo={(w) => void track('water', 'DELETE', w.clientId)}
       />
+      {dayInfo ? <MicrosCard micros={dayInfo.micros} meals={meals.length} /> : null}
       {day === today ? (
         <FastingCard current={fast} onStart={(h) => void startFast(h)} onEnd={(f) => void endFast(f)} />
       ) : null}
@@ -332,6 +359,10 @@ export function DayView({ athleteId }: { athleteId: string }) {
         <Text style={styles.link}>{showTrend ? 'Cerrar tendencia' : 'Tendencia: peso y semanas'}</Text>
       </Pressable>
       {showTrend ? <TrendView athleteId={athleteId} /> : null}
+      <Pressable onPress={() => void exportCsv()} accessibilityRole="button" hitSlop={8}>
+        <Text style={styles.link}>Exportar últimos 30 días (CSV)</Text>
+      </Pressable>
+      {exportMsg ? <Text style={styles.help}>{exportMsg}</Text> : null}
 
       <AddMealSheet
         slot={adding}
