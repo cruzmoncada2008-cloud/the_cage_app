@@ -12,6 +12,7 @@ import {
   portionsToText,
   shiftDay,
   stepGrams,
+  stepValue,
   sumMacros,
   textToPortions,
   viewDay,
@@ -181,5 +182,23 @@ describe('datePartsToIso', () => {
   it('isoToDateParts es la vuelta', () => {
     expect(isoToDateParts('1996-06-05')).toEqual({ day: '5', month: '6', year: '1996' });
     expect(isoToDateParts(null)).toEqual({ day: '', month: '', year: '' });
+  });
+});
+
+describe('stepValue', () => {
+  it('suma o resta el paso partiendo de lo escrito, con un decimal', () => {
+    expect(stepValue('180', 1, 1, 100, 250)).toBe('181');
+    expect(stepValue('75,5', -1, 0.5, 20, 400)).toBe('75');
+    expect(stepValue('80.25', 1, 0.5, 20, 400)).toBe('80.8');
+  });
+
+  it('vacío o basura arranca del valor de respaldo', () => {
+    expect(stepValue('', 1, 0.5, 20, 400, 75)).toBe('75.5');
+    expect(stepValue('abc', -1, 1, 100, 250, 170)).toBe('169');
+  });
+
+  it('no se sale de los límites', () => {
+    expect(stepValue('250', 1, 1, 100, 250)).toBe('250');
+    expect(stepValue('20', -1, 0.5, 20, 400)).toBe('20');
   });
 });

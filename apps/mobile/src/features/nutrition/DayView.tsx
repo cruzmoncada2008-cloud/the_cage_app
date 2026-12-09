@@ -145,7 +145,8 @@ export function DayView({ athleteId }: { athleteId: string }) {
   if (editingBody) {
     return (
       <Animated.View entering={CARD_IN} style={styles.section}>
-        <Text style={styles.sectionLabel}>Perfil corporal</Text>
+        <Text style={styles.formTitle}>Perfil corporal</Text>
+        <Text style={styles.formSub}>Con esto se calculan tus metas</Text>
         <BodyPanel
           athleteId={athleteId}
           onSaved={() => {
@@ -153,7 +154,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
             refreshWeek();
           }}
         />
-        <Pressable onPress={() => setEditingBody(false)} accessibilityRole="button" hitSlop={8}>
+        <Pressable onPress={() => setEditingBody(false)} accessibilityRole="button" hitSlop={8} style={styles.backLink}>
           <Text style={styles.link}>Volver</Text>
         </Pressable>
       </Animated.View>
@@ -366,5 +367,8 @@ const styles = StyleSheet.create({
   },
   help: { ...type.meta, color: color.textMuted },
   link: { ...type.meta, color: color.accent, paddingVertical: space.sm },
+  formTitle: { ...type.title, color: color.text, textAlign: 'center' },
+  formSub: { ...type.meta, color: color.textMuted, textAlign: 'center', marginTop: -space.md },
+  backLink: { alignSelf: 'center' },
   off: { opacity: 0.3 },
 });

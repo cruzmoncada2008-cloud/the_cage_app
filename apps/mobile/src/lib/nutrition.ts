@@ -198,3 +198,22 @@ export function isoToDateParts(iso: string | null): { day: string; month: string
   const [y, m, d] = iso.split('-');
   return { day: String(Number(d)), month: String(Number(m)), year: y ?? '' };
 }
+
+/**
+ * Un toque de − o + en un campo numérico escrito a mano: parte de lo que
+ * diga el campo (coma o punto) o, si está vacío o no es número, del respaldo.
+ * Siempre dentro de [min, max] y con un decimal.
+ */
+export function stepValue(
+  text: string,
+  dir: 1 | -1,
+  step: number,
+  min: number,
+  max: number,
+  fallback: number = min,
+): string {
+  const parsed = Number(text.trim().replace(',', '.'));
+  const base = text.trim() !== '' && Number.isFinite(parsed) ? parsed : fallback;
+  const next = Math.min(max, Math.max(min, base + dir * step));
+  return String(Math.round(next * 10) / 10);
+}
