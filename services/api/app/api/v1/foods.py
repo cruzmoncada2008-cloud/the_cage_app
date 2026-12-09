@@ -23,15 +23,27 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import select
 
 from app.api.deps import NO_ENCONTRADO, ActiveUser, CoachUser, SessionDep
-from app.api.dto import FoodIn, FoodOut, FoodsSyncOut
+from app.api.dto import FoodIn, FoodOut, FoodsSyncOut, OffProductOut, RecipeIn
+from app.domain.recipes import Ingredient, recipe_per100
 from app.models import Food, FoodSource
 from app.models.nutrition import normalize_name
+from app.services import off
 
 router = APIRouter(prefix="/foods", tags=["alimentos"])
 
 INCAP_SOLO_PORCIONES = HTTPException(
     status_code=status.HTTP_403_FORBIDDEN,
     detail="Los alimentos del INCAP no se editan, solo sus porciones",
+)
+
+OFF_SOLO_PORCIONES = HTTPException(
+    status_code=status.HTTP_403_FORBIDDEN,
+    detail="Los productos de Open Food Facts no se editan, solo sus porciones",
+)
+
+OFF_CAIDO = HTTPException(
+    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+    detail="Open Food Facts no responde. Inténtalo en un rato.",
 )
 
 INCAP_NO_SE_BORRA = HTTPException(
@@ -116,7 +128,7 @@ async def update_food(
 ) -> FoodOut:
     food = await _live_food(session, food_id)
 
-    if food.source == FoodSource.INCAP.value:
+    if food.source != FoodSource.CUSTOM.value:
         same = body.name.strip() == food.name and (
             body.kcal,
             body.protein_g,
@@ -124,7 +136,11 @@ async def update_food(
             body.fat_g,
         ) == (food.kcal, food.protein_g, food.carbs_g, food.fat_g)
         if not same:
-            raise INCAP_SOLO_PORCIONES
+            raise (
+                INCAP_SOLO_PORCIONES
+                if food.source == FoodSource.INCAP.value
+                else OFF_SOLO_PORCIONES
+            )
     else:
         food.name = body.name.strip()
         food.name_norm = normalize_name(body.name)
@@ -143,10 +159,105 @@ async def update_food(
 async def delete_food(food_id: uuid.UUID, session: SessionDep, _user: CoachUser) -> Response:
     """Borrado suave: las comidas pasadas lo siguen nombrando."""
     food = await _live_food(session, food_id)
-    if food.source == FoodSource.INCAP.value:
+    if food.source != FoodSource.CUSTOM.value:
         raise INCAP_NO_SE_BORRA
     now = _now()
     food.deleted_at = now
     food.updated_at = now
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ── Open Food Facts ──────────────────────────────────────────────────────────
+
+
+@router.get("/off", response_model=list[OffProductOut])
+async def search_off(
+    _user: ActiveUser, q: Annotated[str, Query(min_length=2, max_length=80)]
+) -> list[OffProductOut]:
+    """Busca en Open Food Facts. Necesita señal: el móvil lo ofrece solo con red."""
+    try:
+        found = await off.search(q)
+    except off.OffUnavailable as exc:
+        raise OFF_CAIDO from exc
+    return [
+        OffProductOut(
+            code=p.code,
+            name=p.name,
+            kcal=p.kcal,
+            protein_g=p.protein_g,
+            carbs_g=p.carbs_g,
+            fat_g=p.fat_g,
+        )
+        for p in found
+    ]
+
+
+@router.post("/off/{code}", response_model=FoodOut)
+async def import_off(code: str, session: SessionDep, _user: ActiveUser) -> FoodOut:
+    """Trae un producto de Open Food Facts al catálogo del gym (o devuelve el que
+    ya estaba). Lo puede hacer cualquiera: son datos públicos y de solo lectura."""
+    existing = (
+        await session.execute(
+            select(Food).where(Food.source == FoodSource.OFF.value, Food.source_code == code)
+        )
+    ).scalar_one_or_none()
+    if existing is not None and existing.deleted_at is None:
+        return _to_out(existing)
+    try:
+        p = await off.product(code)
+    except off.OffUnavailable as exc:
+        raise OFF_CAIDO from exc
+    if p is None:
+        raise NO_ENCONTRADO
+
+    now = _now()
+    food = existing or Food(source=FoodSource.OFF.value, source_code=p.code, created_at=now)
+    food.name = p.name
+    food.name_norm = normalize_name(p.name)
+    food.kcal = p.kcal
+    food.protein_g = p.protein_g
+    food.carbs_g = p.carbs_g
+    food.fat_g = p.fat_g
+    food.portions = [{"label": "1 porción", "grams": p.serving_g}] if p.serving_g else []
+    food.deleted_at = None
+    food.updated_at = now
+    if existing is None:
+        session.add(food)
+    await session.commit()
+    return _to_out(food)
+
+
+# ── Recetas ──────────────────────────────────────────────────────────────────
+
+
+@router.post("/recipe", response_model=FoodOut, status_code=status.HTTP_201_CREATED)
+async def create_recipe(body: RecipeIn, session: SessionDep, user: CoachUser) -> FoodOut:
+    """Crea un alimento `custom` con los valores por 100 g del plato hecho."""
+    ingredients: list[Ingredient] = []
+    for item in body.ingredients:
+        food = await session.get(Food, item.food_id)
+        if food is None:
+            raise NO_ENCONTRADO
+        ingredients.append(
+            Ingredient(
+                grams=item.grams,
+                kcal=food.kcal,
+                protein_g=food.protein_g,
+                carbs_g=food.carbs_g,
+                fat_g=food.fat_g,
+            )
+        )
+    per100 = recipe_per100(ingredients, body.cooked_weight_g)
+    return await create_food(
+        FoodIn(
+            name=body.name,
+            kcal=per100.kcal,
+            protein_g=per100.protein_g,
+            carbs_g=per100.carbs_g,
+            fat_g=per100.fat_g,
+            portions=body.portions,
+        ),
+        session,
+        user,
+    )

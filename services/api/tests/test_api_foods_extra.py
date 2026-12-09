@@ -1,0 +1,162 @@
+"""Open Food Facts y recetas.
+
+Open Food Facts no se llama de verdad en los tests: se reemplaza la función
+que hace la petición (`app.services.off._fetch_json`) por respuestas fijas.
+"""
+
+from __future__ import annotations
+
+import pytest
+from httpx import AsyncClient
+
+from app.services import off
+from tests.test_api_foods import ARROZ
+from tests.test_api_permissions import mundo  # noqa: F401  (fixture)
+
+URL = "/api/v1/foods"
+
+GALLETA = {
+    "code": "7441029500321",
+    "product_name": "Galletas de avena",
+    "brands": "Pozuelo",
+    "serving_quantity": 30,
+    "nutriments": {
+        "energy-kcal_100g": 452,
+        "proteins_100g": 7.1,
+        "carbohydrates_100g": 68.2,
+        "fat_100g": 16.4,
+    },
+}
+SIN_KCAL = {"code": "1", "product_name": "Sin datos", "nutriments": {}}
+
+
+@pytest.fixture
+def off_falso(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Respuestas fijas de Open Food Facts; devuelve las URLs pedidas."""
+    pedidas: list[str] = []
+
+    def fake(url: str) -> dict:
+        pedidas.append(url)
+        if "/product/" in url:
+            if GALLETA["code"] in url:
+                return {"status": 1, "product": GALLETA}
+            return {"status": 0}
+        return {"products": [GALLETA, SIN_KCAL]}
+
+    monkeypatch.setattr(off, "_fetch_json", fake)
+    return pedidas
+
+
+@pytest.mark.asyncio
+async def test_buscar_en_open_food_facts(client: AsyncClient, mundo, off_falso) -> None:  # noqa: F811
+    r = await client.get(f"{URL}/off", headers=mundo.aa, params={"q": "galletas avena"})
+    assert r.status_code == 200, r.text
+    # El que no trae kcal no sirve para apuntar: no se ofrece.
+    assert r.json() == [
+        {
+            "code": "7441029500321",
+            "name": "Galletas de avena (Pozuelo)",
+            "kcal": 452,
+            "proteinG": 7.1,
+            "carbsG": 68.2,
+            "fatG": 16.4,
+        }
+    ]
+    assert "galletas%20avena" in off_falso[0] or "galletas+avena" in off_falso[0]
+
+
+@pytest.mark.asyncio
+async def test_importar_un_producto_lo_agrega_al_catalogo(
+    client: AsyncClient,
+    mundo,  # noqa: F811
+    off_falso,
+) -> None:
+    r = await client.post(f"{URL}/off/{GALLETA['code']}", headers=mundo.aa)
+    assert r.status_code == 200, r.text
+    food = r.json()
+    assert food["source"] == "off"
+    assert food["name"] == "Galletas de avena (Pozuelo)"
+    assert food["kcal"] == 452
+    assert food["portions"] == [{"label": "1 porción", "grams": 30}]
+
+    # Importarlo otra vez devuelve el mismo, no un duplicado.
+    otra = await client.post(f"{URL}/off/{GALLETA['code']}", headers=mundo.ab)
+    assert otra.json()["id"] == food["id"]
+
+
+@pytest.mark.asyncio
+async def test_producto_que_no_existe_404(client: AsyncClient, mundo, off_falso) -> None:  # noqa: F811
+    r = await client.post(f"{URL}/off/0000000000000", headers=mundo.aa)
+    assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_open_food_facts_caido_503(
+    client: AsyncClient,
+    mundo,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def caido(url: str) -> dict:
+        raise OSError("sin red")
+
+    monkeypatch.setattr(off, "_fetch_json", caido)
+    r = await client.get(f"{URL}/off", headers=mundo.aa, params={"q": "leche"})
+    assert r.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_un_producto_de_off_no_se_edita(client: AsyncClient, mundo, off_falso) -> None:  # noqa: F811
+    food = (await client.post(f"{URL}/off/{GALLETA['code']}", headers=mundo.aa)).json()
+    cambio = {**ARROZ, "name": food["name"]}
+    r = await client.put(f"{URL}/{food['id']}", headers=mundo.ca, json=cambio)
+    assert r.status_code == 403
+
+
+# ── Recetas ──────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_receta_crea_un_alimento_por_100_g(client: AsyncClient, mundo) -> None:  # noqa: F811
+    arroz = (await client.post(URL, headers=mundo.ca, json=ARROZ)).json()
+    aceite = (
+        await client.post(
+            URL,
+            headers=mundo.ca,
+            json={"name": "Aceite", "kcal": 884, "proteinG": 0, "carbsG": 0, "fatG": 100},
+        )
+    ).json()
+    receta = {
+        "name": "Arroz de la casa",
+        "ingredients": [
+            {"foodId": arroz["id"], "grams": 185},
+            {"foodId": aceite["id"], "grams": 10},
+        ],
+        "cookedWeightG": 555,
+        "portions": [{"label": "1 taza", "grams": 160}],
+    }
+    r = await client.post(f"{URL}/recipe", headers=mundo.ca, json=receta)
+    assert r.status_code == 201, r.text
+    plato = r.json()
+    assert plato["source"] == "custom"
+    # (185 x 1.30 + 10 x 8.84) / 555 x 100 = 59.3 kcal por 100 g.
+    assert plato["kcal"] == 59.3
+
+
+@pytest.mark.asyncio
+async def test_receta_solo_la_crea_un_coach(client: AsyncClient, mundo) -> None:  # noqa: F811
+    arroz = (await client.post(URL, headers=mundo.ca, json=ARROZ)).json()
+    receta = {"name": "X", "ingredients": [{"foodId": arroz["id"], "grams": 100}]}
+    assert (
+        await client.post(f"{URL}/recipe", headers=mundo.aa, json=receta)
+    ).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_receta_con_un_ingrediente_que_no_existe_404(client: AsyncClient, mundo) -> None:  # noqa: F811
+    receta = {
+        "name": "X",
+        "ingredients": [{"foodId": "00000000-0000-0000-0000-000000000000", "grams": 100}],
+    }
+    assert (
+        await client.post(f"{URL}/recipe", headers=mundo.ca, json=receta)
+    ).status_code == 404

@@ -1097,3 +1097,29 @@ class NutritionDayOut(ApiModel):
     activities: list[ActivityOut] = []
     #: Lo que suman las actividades a la meta del día.
     activity_kcal: int = 0
+
+
+class OffProductOut(ApiModel):
+    """Un producto de Open Food Facts, todavía sin importar. Valores por 100 g."""
+
+    code: str
+    name: str
+    kcal: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+
+
+class RecipeIngredientIn(ApiModel):
+    food_id: uuid.UUID
+    grams: float = Field(gt=0, le=10000)
+
+
+class RecipeIn(ApiModel):
+    """Un plato hecho de ingredientes del catálogo. Se guarda como un alimento más."""
+
+    name: str = Field(min_length=1, max_length=120)
+    ingredients: list[RecipeIngredientIn] = Field(min_length=1, max_length=30)
+    #: El peso del plato ya hecho. Sin él, se usa la suma de los ingredientes.
+    cooked_weight_g: float | None = Field(default=None, gt=0, le=50000)
+    portions: list[PortionIO] = Field(default_factory=list, max_length=6)
