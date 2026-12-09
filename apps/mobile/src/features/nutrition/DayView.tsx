@@ -122,6 +122,21 @@ export function DayView({ athleteId }: { athleteId: string }) {
     [athleteId, loadLocal],
   );
 
+  /**
+   * Después de encolar algo: pintarlo, subirlo y traer ese día del servidor.
+   * Lo que ya subió deja de estar pendiente, y lo que calcula el servidor
+   * (metas con actividades, micronutrientes) solo llega trayendo el día. Sin
+   * señal no cambia nada: lo pendiente se sigue viendo.
+   */
+  const pushed = useCallback(
+    async (d: string) => {
+      await loadLocal();
+      await sync();
+      await refresh(d, d);
+    },
+    [loadLocal, sync, refresh],
+  );
+
   // Al entrar a la pestaña y al volver la app del fondo: la última semana.
   const refreshWeek = useCallback(() => {
     const now = localDay();
@@ -155,8 +170,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
     });
     await enqueueMeal(athleteId, { clientId, eatenOn, meal: slot, foodId: food.id, grams });
     // La hoja se cierra sola al terminar de bajar (onClose): no se corta aquí.
-    await loadLocal();
-    void sync();
+    await pushed(eatenOn);
   };
 
   /**
@@ -173,20 +187,18 @@ export function DayView({ athleteId }: { athleteId: string }) {
         foodId: m.foodId,
         grams: m.grams,
       });
-      await loadLocal();
-      void sync();
+      await pushed(m.eatenOn);
     },
-    [athleteId, loadLocal, sync],
+    [athleteId, pushed],
   );
 
   const remove = useCallback(
     async (m: LocalMeal) => {
       await removeLocalMeal(m.clientId);
       await enqueueMealDelete(athleteId, m.clientId);
-      await loadLocal();
-      void sync();
+      await pushed(m.eatenOn);
     },
-    [athleteId, loadLocal, sync],
+    [athleteId, pushed],
   );
 
   /** Agua, actividades y ayuno: a la cola, y se pinta con lo pendiente. */
@@ -204,8 +216,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
         ? { entity, method, clientId, path: `${path}/${clientId}` }
         : { entity, method, clientId, path, body, view },
     );
-    await loadLocal();
-    void sync();
+    await pushed(day);
   };
 
   const addActivity = (a: ActivityCatalogOut, minutes: number) => {

@@ -260,6 +260,9 @@ function ClientDetail({ id, onBack }: { id: string; onBack: () => void }) {
     >
       <ScrollView
         contentContainerStyle={styles.list}
+        // El panel de nutrición tiene campos: un toque con el teclado abierto
+        // tiene que llegar al botón, no solo cerrar el teclado.
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={remote.loading}
