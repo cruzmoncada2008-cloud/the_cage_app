@@ -8,6 +8,7 @@ import {
   fastElapsed,
   mergeEntries,
   pendingTracking,
+  recipePer100,
   datePartsToIso,
   isoToDateParts,
   localDay,
@@ -324,5 +325,18 @@ describe('ayuno', () => {
     const now = new Date('2026-12-09T12:05:00Z');
     expect(fastElapsed('2026-12-08T20:00:00Z', now)).toEqual({ hours: 16, minutes: 5, ms: 57_900_000 });
     expect(fastElapsed('2026-12-09T13:00:00Z', now)).toEqual({ hours: 0, minutes: 0, ms: 0 });
+  });
+});
+
+describe('receta', () => {
+  const arroz = { kcal: 130, proteinG: 2.7, carbsG: 28, fatG: 0.3 };
+  const aceite = { kcal: 884, proteinG: 0, carbsG: 0, fatG: 100 };
+  it('reparte el total entre el peso del plato cocido', () => {
+    const r = recipePer100([{ food: arroz, grams: 185 }, { food: aceite, grams: 10 }], 555);
+    expect(r).toEqual({ kcal: 59.3, proteinG: 0.9, carbsG: 9.3, fatG: 1.9 });
+  });
+  it('sin peso cocido usa la suma de los ingredientes; vacío es null', () => {
+    expect(recipePer100([{ food: arroz, grams: 200 }], null)?.kcal).toBe(130);
+    expect(recipePer100([], null)).toBeNull();
   });
 });

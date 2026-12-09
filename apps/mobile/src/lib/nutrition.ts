@@ -351,3 +351,26 @@ export function fastElapsed(
   const totalMin = Math.floor(ms / 60_000);
   return { hours: Math.floor(totalMin / 60), minutes: totalMin % 60, ms };
 }
+
+/**
+ * Los valores por 100 g de un plato: lo que suman sus ingredientes repartido
+ * entre lo que pesa ya hecho (el arroz cocido pesa el triple que crudo). Sin
+ * peso cocido, la suma de los ingredientes. Es la vista previa: el que se
+ * guarda lo calcula el servidor con la misma cuenta.
+ */
+export function recipePer100(
+  items: { food: Macros; grams: number }[],
+  cookedWeightG: number | null,
+): Macros | null {
+  const total = items.reduce((s, i) => s + i.grams, 0);
+  const weight = cookedWeightG ?? total;
+  if (items.length === 0 || weight <= 0) return null;
+  const sum = sumMacros(items.map((i) => mealMacros(i.food, i.grams)));
+  const per100 = (v: number) => Math.round((v / weight) * 1000) / 10;
+  return {
+    kcal: per100(sum.kcal),
+    proteinG: per100(sum.proteinG),
+    carbsG: per100(sum.carbsG),
+    fatG: per100(sum.fatG),
+  };
+}

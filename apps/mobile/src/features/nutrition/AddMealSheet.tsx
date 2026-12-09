@@ -14,10 +14,13 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } 
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { ApiError } from '@/api/client';
+import { importOff, searchOff } from '@/api/endpoints';
+import type { OffProductOut } from '@/api/types';
 import { Chip } from '@/components/Chip';
 import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
-import { type LocalFood, recentFoods, searchFoods } from '@/db/nutrition';
+import { type LocalFood, applyFoods, recentFoods, searchFoods } from '@/db/nutrition';
 import { EASE_OUT, haptic } from '@/lib/motion';
 import { type MealSlot, mealMacros, stepGrams } from '@/lib/nutrition';
 import { color, palette, radius, space } from '@/theme/tokens';
@@ -46,6 +49,8 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
   const [recents, setRecents] = useState<LocalFood[]>([]);
   const [picked, setPicked] = useState<LocalFood | null>(null);
   const [gramsText, setGramsText] = useState('');
+  const [off, setOff] = useState<OffProductOut[]>([]);
+  const [offMsg, setOffMsg] = useState<string | null>(null);
 
   const shakeX = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
@@ -58,6 +63,8 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
     setResults([]);
     setPicked(null);
     setGramsText('');
+    setOff([]);
+    setOffMsg(null);
     void recentFoods().then(setRecents);
   }, [slot]);
 
@@ -79,6 +86,41 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
     haptic.step();
     setPicked(f);
     setGramsText(f.portions[0] ? String(f.portions[0].grams) : '100');
+  };
+
+  const offError = (e: unknown) =>
+    setOffMsg(
+      e instanceof ApiError && e.offline
+        ? 'Para buscar fuera del catálogo hace falta señal.'
+        : e instanceof ApiError
+          ? e.message
+          : 'No se pudo buscar.',
+    );
+
+  const findOff = async () => {
+    haptic.step();
+    setOffMsg('Buscando…');
+    setOff([]);
+    try {
+      const found = await searchOff(query.trim());
+      setOff(found);
+      setOffMsg(found.length === 0 ? 'Open Food Facts no encontró nada con ese nombre.' : null);
+    } catch (e) {
+      offError(e);
+    }
+  };
+
+  /** Lo trae al catálogo del gym (y a la copia local) y lo deja elegido. */
+  const pickOff = async (product: OffProductOut) => {
+    setOffMsg('Agregando…');
+    try {
+      const food = await importOff(product.code);
+      await applyFoods([food]);
+      setOffMsg(null);
+      pick(food);
+    } catch (e) {
+      offError(e);
+    }
   };
 
   const grams = Number(gramsText.replace(',', '.'));
@@ -145,6 +187,25 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                       </Text>
                     ) : null}
                     <ScrollView style={{ maxHeight: LIST_MAX }} keyboardShouldPersistTaps="handled">
+                      {off.map((p) => (
+                        <Pressable
+                          key={p.code}
+                          onPress={() => void pickOff(p)}
+                          accessibilityRole="button"
+                          style={({ pressed }) => [styles.result, pressed && styles.pressed]}
+                        >
+                          <View style={styles.iconChip}>
+                            <Ionicons name="globe-outline" size={16} color={color.accent} />
+                          </View>
+                          <Text style={styles.resultName} numberOfLines={2}>
+                            {p.name}
+                          </Text>
+                          <View style={styles.resultKcal}>
+                            <Text style={styles.resultKcalValue}>{p.kcal}</Text>
+                            <Text style={styles.help}>kcal/100 g</Text>
+                          </View>
+                        </Pressable>
+                      ))}
                       {results.map((f) => (
                         <Pressable
                           key={f.id}
@@ -165,6 +226,12 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                         </Pressable>
                       ))}
                     </ScrollView>
+                    {query.trim().length >= 2 ? (
+                      <Pressable onPress={() => void findOff()} accessibilityRole="button" hitSlop={8}>
+                        <Text style={styles.link}>¿No está? Buscar en Open Food Facts</Text>
+                      </Pressable>
+                    ) : null}
+                    {offMsg ? <Text style={styles.help}>{offMsg}</Text> : null}
                   </>
                 ) : (
                   <>
@@ -263,6 +330,7 @@ const styles = StyleSheet.create({
   subject: { color: color.textMuted, fontSize: 13, marginTop: -6 },
   label: { color: color.textMuted, fontSize: 10.5, fontWeight: '500', letterSpacing: 2.9, textTransform: 'uppercase' },
   help: { color: color.textMuted, fontSize: 13 },
+  link: { color: color.accent, fontSize: 13 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   row: { flexDirection: 'row', gap: space.sm },
   grow: { flex: 1 },
