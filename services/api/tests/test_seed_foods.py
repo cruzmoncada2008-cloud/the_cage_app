@@ -145,3 +145,32 @@ async def test_seed_sin_cambios_no_marca_nada_como_cambiado(session: AsyncSessio
     await seed_session(session)
     despues = {f.id: f.updated_at for f in (await session.execute(select(Food))).scalars()}
     assert antes == despues
+
+
+def test_toda_fila_de_los_csv_pasa_la_validacion_del_api() -> None:
+    """Una sola porción fuera de rango tumba la sincronización del catálogo entero."""
+    from app.api.dto import FoodIn
+
+    for path in (None, DATA_OFF):
+        for f in load_csv(path) if path else load_csv():
+            FoodIn(
+                name=f.name,
+                kcal=f.kcal,
+                protein_g=f.protein_g,
+                carbs_g=f.carbs_g,
+                fat_g=f.fat_g,
+                portions=[{"label": label, "grams": grams} for label, grams in f.portions],
+            )
+
+
+def test_la_semilla_descarta_porciones_que_el_api_no_acepta() -> None:
+    from scripts.seed_foods import merge_portions
+
+    actuales = [
+        {"label": "1 paquete (2268 g)", "grams": 2268.0},
+        {"label": "1 plato", "grams": 300},
+    ]
+    assert merge_portions((("1 rebanada", 20.0),), actuales) == [
+        {"label": "1 rebanada", "grams": 20.0},
+        {"label": "1 plato", "grams": 300},
+    ]

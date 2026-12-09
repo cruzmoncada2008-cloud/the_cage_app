@@ -62,7 +62,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 8413971000276,Aceite de oliva virgen extra,120,0,0,14,,0,,,,0
 7404005890018,Aceite de oliva virgen extra,827,0,0,93.3,1 envase (250 ml)=250,0,,,,0
 8410179100821,aceite de oliva virgen extra (Borges),830.8,0,0,92.3,1 envase (502.75 ml)=502.7,,,,,
-8410010800859,Aceite de Oliva Virgen Extra (Carbonell),866.7,6.7,6.7,93.3,1 cucharada=15|1 envase (1000 ml)=1000,,,,,0
 8413552046624,Aceite de orujo de oliva,824,0,0,91.5,,,,,,0
 7401001500989,Aceite Equilibrium Bonella,126,0,0,14,,0,,,,
 0731701004089,Aceite extra virgen de oliva,120,0,0,14,,0,,,,
@@ -243,7 +242,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7441163402073,Arrollado Navideño (Pozuelo),400,5,62.5,15,1 porción=40,2.5,,,,75
 7441074152456,Arroz,330,7,75,0,,,,,,0
 7441074150230,Arroz,330,7,75,0,,,,,,150
-0854769000463,Arroz (Four Elephanta),360,6,80,1,1 taza=200|1 paquete (2267.96 g)=2268,0,,,,0
+0854769000463,Arroz (Four Elephanta),360,6,80,1,1 taza=200,0,,,,0
 7441006002279,Arroz (Tío Pelón),163,3,35.7,0.3,1 porción=100,1,,,,0
 7441006002538,Arroz 99% Grano Entero Bio (Tío Pelón),362.2,6.7,79.3,0.7,1 porción=45,2.22,,,,0
 7421400000156,Arroz blanco,170.2,10,38,0,,,,,,0
@@ -533,7 +532,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7443000400716,Bizcocho casero,427,5,68,17,,,,,,2400
 7441155903564,Bizcocho Palmareño,477,6,66,21,,1,,,,1060
 7441155903014,Bizcocho Palmareño (Brinsa),497,6.7,60,24.4,1 porción=30,1,,,,787
-7441000708009,Bizcochos (La Tica),606.7,13.3,63.3,33.3,1 porción=25,,,,,
 7441163411419,Bizcochos de maiz horneados,545.5,9.1,68.2,13.6,,,,,,318.18
 7445319002025,Bizcochos de Maíz (Auto Mercado),400,8,79,5,1 porción=40,8,,,,900
 7443000400587,Bizcochos De Maíz (Zarcerena),247,3.6,42.3,7,1 unidad=7.5|4 unidades=30,0.53,,,,1880
@@ -708,7 +706,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7750243052665,Casino sabor Chocolate (Casino),488.4,4.7,72.1,20.9,1 paquete (43 g)=43,4.65,,,,267.44
 7750243052641,Casino sabor Vainilla (Casino),488,4.7,67.4,20.9,1 paquete (43 g)=43,2.33,,,,255.81
 0742832387064,Casquinha de chocolate,488,5.2,68,20.8,1 porción=25,2,,,,
-0745604630832,Castanha de caju caramelizada (Just Nuts),500,12,49,49,1 porción=10,0.05,,,,
 29493449,Cauli-Rice Prawn Paella (Marks Spencers),76,5.5,4,3.7,1 paquete (400 g)=400,2.1,,,,177
 0705105616155,Cauliflower (Garden Foods),29.4,2.4,4.7,0,1 porción=85,2.35,,,,30.6
 0644135226852,Cauliflower crust,97.3,3.5,1.8,8,,0.88,,,,123.89
@@ -908,7 +905,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7423387900078,Chocolate Con Leche (Xol Kakaw),533,6.7,60,30,1 barra=30|1 paquete (40 g)=40,0,,,,50
 7443015120852,Chocolate Con Leche Nibs De Cacao (Dos Lagunas),596.7,10,43.3,43.3,1 porción=30,3.33,,,,0
 7443007455214,Chocolate cookies,340,8,52,16,1 paquete (150 g)=150,28,,,,184
-7451110120011,Chocolate de leche (Mahogany),628.6,11.4,57.1,40,1 paquete (70 g)=70,5.71,,,,171.43
 0819893032841,"Chocolate Filled With Mini Marshmallows Hot Cocoa Bombs, Milk Chocolate, Dark Chocolate, White Chocolate (Maud Borup)",536,3.6,67.9,25,1 porción=28,3.57,,,,35.7
 0028000463687,Chocolate flavored milk powder (Nesquik),357,7.1,85.7,0,1 paquete (1180 g)=1180,7.1,,,,250
 7443010080557,Chocolate flavored protein powder (Powerlab),373,65,15,6.2,1 paquete (480 g)=480,,,,,625
@@ -924,7 +920,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7443026540021,Chocolate Oscuro 85%,614.7,13,37,48,1 paquete (100 g)=100,,,,,0
 0645860011270,Chocolate Oscuro con Licor de Café (Britt),485,12.1,57.6,24.2,1 porción=33,0,,,,30.3
 7424603600147,Chocolate Oscuro Con Naranja Cristalizada (Eleonor Chocola),444.4,13.3,57.8,26.7,1 barra=90,15.56,,,,218.33
-7451110120028,Chocolate oscuro de leche (Mahogany),571.4,11.4,68.6,28.6,1 paquete (70 g)=70,5.71,,,,85.71
 7802215104855,Chocolate Rama (Costa),533,6.8,63,28.2,1 paquete (115 g)=115,0.5,,,,98
 7441001643842,Chocolate Rush (Gallito),458,4,70,18,1 paquete (50 g)=50,2,,,,
 7501088214752,Chocolate Semi amargo (Cordillera),520,5.7,66,26,1 porción=100,6.2,,,,10
@@ -1004,14 +999,14 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7622202802751,Club Social Xtrme BBQ (Club Social),458.3,6.2,70.8,16.7,1 galleta=8|3 galletas=24,0,,,,708.33
 0645860017715,Cluster De Chocolate Con Marañon Y Caramelo Salado (Britt),400,6.7,40,26.7,1 unidad=15,6.67,,,,33.33
 7702993016053,Clásicos (Big Ben),429,3,75,13,1 unidad=5.5|3 unidades=16.5|1 paquete (275 g)=275,1,,,,185
-7441003500242,coca cola (Coca Cola),28,0,7.2,0,1 envase (2500 ml)=2500,,,,,8
+7441003500242,coca cola (Coca Cola),28,0,7.2,0,1 porción=250,,,,,8
 6421114106749,Coca cola (Coca Cola),40,0,10.3,0,1 envase (350 ml)=350,0,,,,5.71
 7401006400222,Coca Cola (Coca Cola),42.3,0,10.7,0,1 envase (355 ml)=355,,,,,7.89
 7401006400727,Coca cola (Coca Cola),70,0,18,0,,,,,,80
 0004504311945,Coca Cola (Coca Cola),28,0,7.2,0,,0,,,,
 7622202222214,Coca Cola (Oreo),500,5.6,72.2,19.4,1 porción=36,,,,,417
 0004504312881,Coca cola con café (Coca Cola),0,0,0,0,,,,,,
-7422110100556,Coca Cola sabor original (Coca Cola),28,0,7.2,0,1 envase (3000 ml)=3000,,,,,8
+7422110100556,Coca Cola sabor original (Coca Cola),28,0,7.2,0,1 porción=250,,,,,8
 7441003502864,Coca Cola Sin Azucar (Coca Cola),0,0,0,0,,,,,,
 7411001804451,Coca cola sin azúcar,0,0,0,0,,,,,,
 0004504313178,Coca cola sin azúcar,0,0,0,0,,0,,,,0
@@ -1026,7 +1021,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7411001820932,Coca-Cola 300 mL Bottle (Coca Cola),43.3,0,10.7,0,1 botella=300,,,,,6
 7441003503410,Coca-Cola con Café sin Azucar (Coca Cola),0,0,0,0,,,,,,
 7422110102840,Coca-Cola Sin Azucar (Coca Cola),0,0,0,0,,,,,,
-7801610350652,Coca-Cola Zero Azucar (Coca Cola),0.4,0,0,0,1 vaso=200|1 envase (2500 ml)=2500,,,,,35
+7801610350652,Coca-Cola Zero Azucar (Coca Cola),0.4,0,0,0,1 vaso=200,,,,,35
 7411001800231,"Coca-Cola, Sabor Original (Coca Cola)",42.4,0,10.7,0,1 lata=354,,,,,7.06
 7422110102284,"Coca-Cola, Sin Azúcar (Coca Cola)",0,0,0,0,1 envase (1500 ml)=1500,0,,,,12
 7411001889090,"Coca-Cola, Zero Azúcar (Coca Cola)",0,0,0,0,1 lata=354,,,,,11.3
@@ -1581,7 +1576,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7790045824893,Frutigran Chisps de Chocolate (Frutigran),421,10,66,13,1 galleta=15|2 galletas=30|1 paquete (255 g)=255,4,,,,276
 7790045001195,Frutigran Salvado (Frutigran),405,8,64,13,1 galleta=15|2 galletas=30|1 paquete (250 g)=250,9,,,,280
 7790045000815,Frutigran Tropical (Frutigran),438,7.8,68,15,1 galleta=15|2 galletas=30|1 paquete (175 g)=175,4,,,,300
-7425420976613,Frutos secos (Casamayor),630,86,70.3,11.5,1 porción=50,,,,,
 0709788950025,Frutos secos mix (Casa Bazzini),500,7.1,67.9,21.4,1 porción=28,7.14,,,,35.71
 7441001004575,Fruttal Sabor A Uva (Jack'S),351.9,3.7,74.1,7.4,1 barra=27,7.41,,,,66.67
 7441163700797,Fruty Jelly,65.4,0,19.6,0,,0,,,,0
@@ -1592,7 +1586,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7350060702837,Funghetto (Paolos),367,14,73,1.5,1 paquete (500 g)=500,,,,,
 7709990368024,Fusilli,375,3.8,87.5,0,1 paquete (250 g)=250,1.25,,,,0
 8005121000405,Fusilli 40 (Divella),355,13,72,1.7,1 paquete (500 g)=500,,,,,1.6
-7441163400604,Fusion de cereales (Tosh),437.5,12.5,95.6,11.9,,14.38,,,,468.75
 7441001008450,Fusion Mix (Jack S),400,8,84,4,1 porción=25,,,,,
 7441001007200,Fusion Mix (Jack S),400,8,88,4,1 porción=25,,,,,
 7441001010750,Fusion Mix (Jacks),400,8,84,4,1 porción=25,,,,,
@@ -1629,7 +1622,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7413402801107,Galleta de Mantequilla (Sinai),462,5,72.5,17.5,1 porción=40,,,,,285
 7441163417114,Galleta de maíz (Tosh),476.2,4.8,76.2,14.3,1 porción=21,14.29,,,,404.76
 7709644282034,Galleta De Nueces Y Proteína Sabor Chocolate (Elemental Zero),350,26.2,35,12,1 galleta=80,10,,,,110
-7773400002778,Galleta de Quinua (Andean Valley),538,6.2,68.8,31.2,1 porción=16,3.12,,,,237
 7443007455184,Galleta dulce Almendras,87,2,13,5,,,,,,0
 7441078227280,Galleta fibra y miel (Sabe Mas),132,2,19,5,1 porción=30,2,,,,
 7441163400611,Galleta fusion de cereales (Tosh),116,2,18,4,1 paquete (28.5 g)=28.5,1.5,,,,180
@@ -2161,7 +2153,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 0810020723151,Isolate Premium Low Carb Whey Protein (Finaflex),377,85.8,3.4,0,1 porción=29.1,,,,,377
 7427116384054,Isolate protein (Mm),383,87,4.1,2.1,1 porción=100,,,,,
 0850049706100,Isolate Protein Premium Hydrolized Whey (Simply),367,83.3,3.3,0,1 porción=30,0,,,,150
-0850049706094,Isolate Protein Premium Hydrolized Whey Chocolate (Simply Performance),366.7,83.3,3.3,0,1 medida=30|1 paquete (2267.96 g)=2268,0,,,,150
+0850049706094,Isolate Protein Premium Hydrolized Whey Chocolate (Simply Performance),366.7,83.3,3.3,0,1 medida=30,0,,,,150
 7427116385549,Isolate protein90 (Milkywhite),372.1,84,6.3,1,1 porción=30,,,,,
 8710428006035,Isomil (Abbott),511,12.8,52.4,27.4,,0,,,,4800
 6009544973515,Isopro Beef Double Chocolate (Usnfit),390.6,75,9.4,6.2,1 medida=32,3.12,,,,343.75
@@ -2523,7 +2515,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 0743434013474,Lindt  Truffles (Lindor),625,6.2,46.9,46.9,1 porción=32,3.12,,,,
 0743434015324,Lindt mini eggs,487.2,5.1,66.7,23.1,1 porción=39,2.56,,,,89.74
 0753081002615,Linguine (Ina),364,14.5,74.5,2.7,1 paquete (141.748 g)=141.7,1.82,,,,
-0731701017386,Linguine (Roma),363.6,12.7,72.7,1.8,1 paquete (3000 g)=3000,3.64,,,,0
+0731701017386,Linguine (Roma),363.6,12.7,72.7,1.8,1 porción=55,3.64,,,,0
 8005121000146,Linguine 14 (Divella),355,13,72,1.7,1 paquete (500 g)=500,,,,,1.6
 7438628524654,Linguine al limone (Ostuni),354,12.5,70.5,1.9,1 porción=150,2.2,,,,
 8413700002090,Liquid stevia (Carmencita),0,0,0,0,1 envase (150 ml)=150,,,,,0
@@ -2626,7 +2618,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 0041190069347,Mantequilla de Maní (Super Chunky) (Shoprite Bowl & Basket),562.5,25,15.6,46.9,1 paquete (453 g)=453,9.38,,,,359.38
 9091900560009,Mantequilla De Maní Cremosa (Pequeño Mundo),640.6,25,21.9,50,1 cucharada=16|2 cucharadas=32,6.25,,,,375
 7443035610043,Mantequilla De Maní Cremosa (Pura Prote),562.5,25,15.6,50,1 porción=32,6.25,,,,18.75
-7411000382813,Mantequilla Peanut & Cocoa (Productos Tu Madre),562.5,25,31.2,50,1 porción=16,10,,,,
 7441001604980,Mantequilla Sin Sal (Dos Pinos),721.4,0,0,80,1 paquete (115 g)=115,,,,,0
 7401008210775,Mantequilla Spread (Parma),400,5,10,36,1 porción=10,,,,,600
 7441001608186,Mantequilla Untable InLine (Dos Pinos),408,0,0,42.9,1 paquete (210 g)=210,,,,,392.86
@@ -2880,7 +2871,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7401142605314,Mixed Fruit (Vidassa),42.9,0.7,11.4,0,1 porción=140,1.43,,,,
 0607766165518,mixed nuts (Member’S Selection),633.3,20,23.3,53.3,1 porción=30,6.67,,,,
 0741643055803,Mixed nuts - Lowes,633.3,16.7,16.7,56.7,1 porción=30,6.67,,,,
-0607766435178,Mixed Vegetables,58.8,3.5,12.9,0,1 paquete (2267.96 g)=2268,2.35,,,,58.82
+0607766435178,Mixed Vegetables,58.8,3.5,12.9,0,,2.35,,,,58.82
 0858970007495,Mixed Vegetables (Sunny Harvest),60,3,14,0,1 taza=100,4,,,,44
 0441541605338,Mixed Vegetables (Vidas A),47.1,2.4,12.9,0,1 porción=85,3.53,,,,23.5
 7401142605338,Mixed Vegetables (Vidassa),47.1,2.4,12.9,0,1 porción=85,3.53,,,,23.53
@@ -2921,8 +2912,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7401008210768,Mozzarella rallada - Parama (Parma),357.1,25,3.6,28.6,1 porción=28,3.57,,,,
 7441001606281,Mozzarella Rebanado (Dos Pinos),237.5,18.8,12.5,12.5,1 rebanada=16,,,,,550
 0607766999083,Mozzarella Shredded Cheese (Member S Selection),285.7,21.4,7.1,17.9,1 porción=28,,,,,642.86
-0607766989381,Mozzarella Shredded Cheese (Members Selection),982.2,76.5,25.5,63.8,1 paquete (1360.78 g)=1360.8,0,,,,2295.92
-0607766435284,Mozzarella Sticks (Member'S Selection),280,12,25,18.2,1 paquete (2040 g)=2040,1,,,,620
+0607766435284,Mozzarella Sticks (Member'S Selection),280,12,25,18.2,1 porción=88,1,,,,620
 7451002615076,Moña de Huevo (Rimith),310,10.3,48.3,8.6,1 paquete (464 g)=464,3.45,,,,552
 7780201379671,Moña Sweet Sweet de la Mamá de Mayer (Caribbean International Foods Inc),320,8,56,7,1 porción=50,,,,,
 7441029507355,Mr Brown Chocolate (Bimbo),499,5.1,65.5,24,1 porción=55,2.91,,,,271
@@ -3344,7 +3334,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7423430601396,Panqueques,120,1,17,6,,,,,,230
 7441002652751,Papa Y Zanahoria (Sardimar),164,14.5,1.8,10.9,1 paquete (140 g)=140,1.82,,,,
 0055773077414,Papas Corte Ondulado (Mccain),117.6,1.2,21.2,3.5,1 unidad=3.9|22 unidades=85,1.18,,,,23.53
-5414920008001,Papas fritas (Miglio Foods),122,2.3,21.5,2.4,1 paquete (2500 g)=2500,2.5,,,,80
+5414920008001,Papas fritas (Miglio Foods),122,2.3,21.5,2.4,1 porción=100,2.5,,,,80
 0721282408703,Papas fritas con sabor a crema y especias (Lay S),533.3,6.7,56.7,33.3,1 porción=30,3.33,,,,666.67
 0750894611812,Papas fritas con sabor a miel y mostaza (Ziba S),536,7.1,53.6,35.7,1 paquete (26 g)=26,3.57,,,,536
 0721282300526,Papas fritas con sal (Lay S),220,21,7,21,,,,,,3600
@@ -3629,7 +3619,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7451109851537,Pro3 Yogurt Líquido Sabor Fresa (Bonlac),79,12.5,5,1,1 porción=200,1.5,,,,45
 0713101732038,Prolive Bio6 Proteine Blend (Prolive Bio6),326,59.5,13.8,3.8,1 porción=42,,,,,171
 0017869707117,Prosciutto (Fiorucci),82,7,0,6,,,,,,256
-0099071001290,Prostar 100% Whey Protein (Ultimate Nutrition),400,83.3,6.7,3.3,1 paquete (2267.96 g)=2268,0,,,,100
+0099071001290,Prostar 100% Whey Protein (Ultimate Nutrition),400,83.3,6.7,3.3,1 porción=30,0,,,,100
 0099071001986,Prostar Whey (Ultimate Nutrition),400,83.3,6.7,3.3,1 porción=30,0,,,,
 7404006620270,Protein (Bite Pro),426.7,13.3,53.3,17.8,1 porción=45,11.11,,,,
 0745125897189,Protein (Natural Protein),391.4,72.9,10,5.7,1 porción=35,1.71,,,,224.97
@@ -3742,7 +3732,6 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 0763517611632,Queso Crema (Lala),300,3.3,3.3,28.3,1 porción=30,0,,,,300
 07806944,Queso Crema (Monteverde),273,3.3,3.3,26.7,1 cucharada=15|2 cucharadas=30,,,,,208
 7451010673136,Queso Crema (Superior),346.7,6.7,5.3,33.3,1 porción=15,,,,,
-7441001607400,Queso crema light (Dos Pinos),766.7,14.4,33.3,66.7,1 paquete (210 g)=210,0,,,,1411.11
 7441000503215,Queso Crema Light (Monteverde),180,6.1,7,14.2,1 porción=30,,,,,300
 0012157901055,Queso Crema Pasteurizado (Bonlac),333.3,3.3,6.7,33.3,1 porción=30,,,,,333.33
 7451010672757,Queso Crema Untable (Superior),347,6.7,5.3,33.3,1 cucharada=15,,,,,313
@@ -3809,14 +3798,13 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 7350015228597,Raggar chips korv m bröd (Ert Godis),486,8.1,57,26,1 paquete (150 g)=150,,,,,551
 7350015228559,Raggar chips S&O (Ert Godis),485,8.3,56,26,1 paquete (150 g)=150,,,,,551
 7443018930052,Rain foreat (San Pellegrino),0,0,0,0,,,,,,
-0038000779008,Raisin Bran (Kellogg S),322,8.5,79.7,1.7,1 taza=59|1 paquete (2100 g)=2100,11.86,,,,338.98
+0038000779008,Raisin Bran (Kellogg S),322,8.5,79.7,1.7,1 taza=59,11.86,,,,338.98
 0850025095013,Ramen Noodle Soup (Tio Chan),434.1,9.4,56.5,18.8,1 porción=85,7.06,,,,1047.06
 0041789002984,Ramen sabor a Camarón Picante (Maruchan),62,1.4,8.7,2.4,1 paquete (85 g)=85,0.46,,,,289
 0740000010981,Ranch (Hidden Valley),60,0.5,4,5,1 porción=30,,,,,
 0753081009089,Ranch (Pollo Campero),333.3,0,10,30,1 porción=30,,,,,933.33
 0026700193408,Ranch Dressing (Culinaire Ventura Foods),612,0,4.7,65.9,1 porción=42.5,0,,,,11.8
 7340005403707,Ranch OLW 175g (Olw),520,7.2,47,32,1 paquete (175 g)=175,,,,,590
-0721282204497,Rancheritos (Filler S),526.3,10.5,68.4,26.3,,5.26,,,,500
 7441029508444,Rapiditas (Bimbo),300,10,48.5,10.4,1 tortilla=26,0.77,,,,480.77
 7441029555660,Rapiditas (Tortillas Pequeñas) (Bimbo),300,9.2,43.1,10,1 porción=26,6.15,,,,715.38
 7441029555653,Rapiditas burritos clásicas tamaño L (Bimbo),157,4.3,23.6,5,,0,,,,
@@ -4716,7 +4704,7 @@ source_code,name,kcal,protein_g,carbs_g,fat_g,portions,fiber_g,calcium_mg,iron_m
 0742832944045,Whey Protein Isolate,360,83.5,5.6,1.1,1 porción=300,2.5,,,,
 8491366277403,Whey Protein Isolate (Isolat),369,88.1,2,1,1 porción=100,,,,,145
 0810193991364,Whey Protein Isolate Cold-Filtration (True Nutrition),353,82.4,8.8,0,1 paquete (1360.78 g)=1360.8,0,,,,132
-0733739021748,Whey Protein Isolate Protein Powder (Now Sports),440,89.3,0,1.8,1 paquete (2267.96 g)=2268,0,,,,160.71
+0733739021748,Whey Protein Isolate Protein Powder (Now Sports),440,89.3,0,1.8,1 porción=28,0,,,,160.71
 7404009060011,Whey Protein Podwer Vanilla Flavor (Blast),357.6,72.7,4.2,5.5,1 medida=33,0.61,,,,395.45
 0745760372126,Whey protein protein & co.,102.7,7.1,7.1,5.1,1 porción=30,,,,,
 0745760373734,Whey protein slaný karamel (Protein & Co),357,78.3,7,5,1 porción=200,,,,,433.07

@@ -103,7 +103,8 @@ def parse(p: dict[str, Any]) -> OffProduct | None:
     macros = [m or 0.0 for m in raw]
     # Open Food Facts lo llena cualquiera: un valor imposible es un error de captura.
     # (0 kcal sí existe: agua, refrescos sin azúcar.)
-    if not 0 <= kcal <= 900 or any(m > 100 for m in macros):
+    # Tampoco pueden sumar más de 100 g en 100 g (con un poco de margen por redondeo).
+    if not 0 <= kcal <= 900 or any(m > 100 for m in macros) or sum(macros) > 105:
         return None
     # Otro error común: kJ cargados como kcal (450 "kcal" en un jamón de 103).
     # Si están las tres macros y las kcal no cuadran ni de lejos, mandan las
@@ -181,6 +182,10 @@ _BY_NAME: tuple[tuple[re.Pattern[str], str, float], ...] = (
 )
 
 
+#: El máximo de una porción en el API (`PortionIO.grams`).
+MAX_PORTION_G = 2000
+
+
 def _num(text: str) -> float:
     return float(text.replace(",", "."))
 
@@ -211,14 +216,16 @@ def portions_for(p: dict[str, Any], name: str) -> list[tuple[str, float]]:
         qty_f = float(qty) if qty is not None else 0.0
     except (TypeError, ValueError):
         qty_f = 0.0
-    if 10 <= qty_f <= 3000 and qty_unit in ("g", "ml"):
+    if 10 <= qty_f <= MAX_PORTION_G and qty_unit in ("g", "ml"):
         kind = "envase" if qty_unit == "ml" else "paquete"
         out.append((f"1 {kind} ({qty_f:g} {qty_unit})", round(qty_f, 1)))
     if not out:
         serving_g = _number(p, "serving_quantity")
-        if serving_g and 0 < serving_g <= 2000:
+        if serving_g and 0 < serving_g <= MAX_PORTION_G:
             out.append(("1 porción", serving_g))
-    return out[:4]
+    # Los mismos límites que el API (PortionIO): una porción fuera de rango
+    # tumbaría la sincronización del catálogo entero.
+    return [(label[:40], g) for label, g in out if 0 < g <= MAX_PORTION_G][:4]
 
 
 async def search(query: str) -> list[OffProduct]:

@@ -89,8 +89,15 @@ def merge_portions(
     out: list[dict[str, object]] = [{"label": label, "grams": grams} for label, grams in seed]
     labels = {label for label, _ in seed}
     for p in current:
-        if p.get("label") not in labels and p.get("label") != GENERIC_PORTION:
-            out.append(p)
+        label, grams = p.get("label"), p.get("grams")
+        if label in labels or label == GENERIC_PORTION:
+            continue
+        # Lo que el API no acepta tumbaria la sincronizacion del catalogo entero.
+        if not (isinstance(label, str) and 0 < len(label) <= 40):
+            continue
+        if not (isinstance(grams, int | float) and 0 < grams <= 2000):
+            continue
+        out.append(p)
     return out
 
 

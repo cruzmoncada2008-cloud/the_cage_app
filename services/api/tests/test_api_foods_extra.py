@@ -195,6 +195,13 @@ def test_descarta_valores_imposibles() -> None:
     assert off.parse({**base, "nutriments": {"energy-kcal_100g": 0}}) is not None  # agua
     assert off.parse({**base, "nutriments": {"energy-kcal_100g": 4500}}) is None
     assert off.parse({**base, "nutriments": {"energy-kcal_100g": 400, "fat_100g": 140}}) is None
+    imposible = {
+        "energy-kcal_100g": 900,
+        "fat_100g": 100,
+        "proteins_100g": 15,
+        "carbohydrates_100g": 0,
+    }
+    assert off.parse({**base, "nutriments": imposible}) is None
 
 
 def test_off_que_responde_404_es_producto_inexistente_no_caida(
@@ -230,3 +237,32 @@ def test_kcal_que_no_cuadran_con_las_macros_se_recalculan() -> None:
     assert off.parse(GALLETA).kcal == 452
     sin_grasa = {**jamon, "nutriments": {"energy-kcal_100g": 450, "proteins_100g": 15}}
     assert off.parse(sin_grasa).kcal == 450
+
+
+@pytest.mark.asyncio
+async def test_un_alimento_invalido_no_tumba_el_catalogo(
+    client: AsyncClient,
+    mundo,  # noqa: F811
+    session,
+) -> None:
+    """Pasó en producción: una porción de 2268 g dio 500 a todo el catálogo."""
+    import uuid
+
+    from app.models import Food
+
+    malo = Food(
+        name="Malo",
+        name_norm=f"malo {uuid.uuid4()}",
+        source="off",
+        source_code=str(uuid.uuid4())[:13],
+        kcal=982.2,
+        protein_g=15,
+        carbs_g=0,
+        fat_g=100,
+        portions=[{"label": "1 paquete (2268 g)", "grams": 2268.0}],
+    )
+    session.add(malo)
+    await session.commit()
+    r = await client.get(URL, headers=mundo.aa)
+    assert r.status_code == 200
+    assert str(malo.id) not in {f["id"] for f in r.json()["foods"]}

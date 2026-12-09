@@ -15,11 +15,13 @@ necesita enterarse del borrado para quitarlo de su copia.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.api.deps import NO_ENCONTRADO, ActiveUser, CoachUser, SessionDep
@@ -30,6 +32,7 @@ from app.models.nutrition import normalize_name
 from app.services import off
 
 router = APIRouter(prefix="/foods", tags=["alimentos"])
+logger = logging.getLogger(__name__)
 
 INCAP_SOLO_PORCIONES = HTTPException(
     status_code=status.HTTP_403_FORBIDDEN,
@@ -90,8 +93,17 @@ async def list_foods(
         if since.tzinfo is None:
             since = since.replace(tzinfo=UTC)
         query = query.where(Food.updated_at > since.astimezone(UTC))
-    foods = (await session.execute(query)).scalars()
-    return FoodsSyncOut(foods=[_to_out(f) for f in foods], server_time=server_time)
+    out: list[FoodOut] = []
+    for food in (await session.execute(query)).scalars():
+        try:
+            out.append(_to_out(food))
+        except ValidationError:
+            # Una sola fila fuera de rango no puede tumbar el catalogo de todos
+            # (paso en produccion con una porcion de 2268 g). Se salta y se avisa.
+            logger.warning(
+                "Alimento invalido omitido del catalogo: %s (%s)", food.id, food.name
+            )
+    return FoodsSyncOut(foods=out, server_time=server_time)
 
 
 @router.post("", response_model=FoodOut, status_code=status.HTTP_201_CREATED)
