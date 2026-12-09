@@ -6,8 +6,9 @@
  */
 
 import { ApiError } from '@/api/client';
-import { nutritionDays, syncFoods } from '@/api/endpoints';
-import type { MealOut, NutritionDayOut } from '@/api/types';
+import { activityCatalog, listFasting, nutritionDays, syncFoods } from '@/api/endpoints';
+import { readSetting, writeSetting } from '@/db';
+import type { ActivityCatalogOut, FastingIO, MealOut, NutritionDayOut } from '@/api/types';
 import {
   applyFoods,
   getFoodsSince,
@@ -56,4 +57,44 @@ export async function refreshDays(
     await replaceDay(d.day, mergeDay(d.meals.map(toLocal), local, pending));
   }
   return days;
+}
+
+// ── Actividades y ayuno ─────────────────────────────────────────────────────
+
+const CATALOG = 'activity_catalog';
+const FAST = 'fast_current';
+
+/** El catálogo de actividades: con señal, el fresco; sin señal, el guardado. */
+export async function activityCatalogCached(): Promise<ActivityCatalogOut[]> {
+  try {
+    const fresh = await activityCatalog();
+    await writeSetting(CATALOG, JSON.stringify(fresh));
+    return fresh;
+  } catch (e) {
+    if (!offline(e)) throw e;
+    const saved = await readSetting(CATALOG);
+    return saved ? (JSON.parse(saved) as ActivityCatalogOut[]) : [];
+  }
+}
+
+/**
+ * El ayuno en curso. El teléfono es la verdad (se empieza y se termina sin
+ * señal); si no sabe de ninguno, le pregunta al servidor por si se empezó en
+ * otro teléfono.
+ */
+export async function currentFast(athleteId: string): Promise<FastingIO | null> {
+  const saved = await readSetting(FAST);
+  if (saved) return JSON.parse(saved) as FastingIO;
+  try {
+    const open = (await listFasting(athleteId)).find((f) => f.endedAt === null) ?? null;
+    if (open) await writeSetting(FAST, JSON.stringify(open));
+    return open;
+  } catch (e) {
+    if (!offline(e)) throw e;
+    return null;
+  }
+}
+
+export async function saveCurrentFast(f: FastingIO | null): Promise<void> {
+  await writeSetting(FAST, f ? JSON.stringify(f) : '');
 }

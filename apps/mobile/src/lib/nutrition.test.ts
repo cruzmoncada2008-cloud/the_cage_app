@@ -5,6 +5,9 @@ import {
   bmi,
   bmiLabel,
   copyMeal,
+  fastElapsed,
+  mergeEntries,
+  pendingTracking,
   datePartsToIso,
   isoToDateParts,
   localDay,
@@ -288,5 +291,38 @@ describe('rescaleMeal y copyMeal', () => {
   it('copiar crea otra comida (otro id) en el día y momento pedidos, mismas macros', () => {
     const c = copyMeal(arroz, '2026-12-09', 'cena', 'nuevo');
     expect(c).toEqual({ ...arroz, clientId: 'nuevo', eatenOn: '2026-12-09', meal: 'cena' });
+  });
+});
+
+describe('agua y actividades pendientes', () => {
+  const vaso = (clientId: string, day = '2026-12-08', ml = 250) => ({ clientId, day, ml });
+  const rows = [
+    { kind: 'nutri' as const, payload: { entity: 'water', method: 'POST', clientId: 'a', body: vaso('a') } },
+    { kind: 'nutri' as const, payload: { entity: 'water', method: 'POST', clientId: 'b', body: vaso('b') } },
+    { kind: 'nutri' as const, payload: { entity: 'water', method: 'DELETE', clientId: 'b' } },
+    { kind: 'nutri' as const, payload: { entity: 'water', method: 'DELETE', clientId: 's2' } },
+    { kind: 'nutri' as const, payload: { entity: 'activity', method: 'POST', clientId: 'x', body: {} } },
+    { kind: 'meal_delete' as const, payload: { clientId: 's1' } },
+  ];
+
+  it('separa por tipo y el último envío de cada uno gana', () => {
+    const p = pendingTracking(rows, 'water');
+    expect(p.upserts.map((u) => u.clientId)).toEqual(['a']);
+    expect([...p.deletes].sort()).toEqual(['b', 's2']);
+  });
+
+  it('mezcla lo del servidor con lo pendiente de ese día', () => {
+    const server = [vaso('s1'), vaso('s2')];
+    const p = pendingTracking<ReturnType<typeof vaso>>(rows, 'water');
+    expect(mergeEntries(server, p, '2026-12-08').map((v) => v.clientId)).toEqual(['s1', 'a']);
+    expect(mergeEntries(server, p, '2026-12-09').map((v) => v.clientId)).toEqual(['s1']);
+  });
+});
+
+describe('ayuno', () => {
+  it('cuenta horas y minutos desde que empezó', () => {
+    const now = new Date('2026-12-09T12:05:00Z');
+    expect(fastElapsed('2026-12-08T20:00:00Z', now)).toEqual({ hours: 16, minutes: 5, ms: 57_900_000 });
+    expect(fastElapsed('2026-12-09T13:00:00Z', now)).toEqual({ hours: 0, minutes: 0, ms: 0 });
   });
 });

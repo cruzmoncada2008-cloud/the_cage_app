@@ -12,7 +12,7 @@ import { type LocalMeal, type MealSlot, normalizeName } from '@/lib/nutrition';
 export interface LocalFood {
   id: string;
   name: string;
-  source: 'incap' | 'custom';
+  source: 'incap' | 'custom' | 'off';
   /** Por 100 g. */
   kcal: number;
   proteinG: number;
@@ -24,7 +24,7 @@ export interface LocalFood {
 interface FoodRow {
   id: string;
   name: string;
-  source: 'incap' | 'custom';
+  source: 'incap' | 'custom' | 'off';
   kcal: number;
   protein_g: number;
   carbs_g: number;

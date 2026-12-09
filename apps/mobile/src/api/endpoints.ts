@@ -8,6 +8,7 @@
 import { request } from '@/api/client';
 import { clearTokens, getTokens, saveTokens, saveUser } from '@/api/session';
 import type {
+  ActivityCatalogOut,
   AthleteCardOut,
   AthleteSummaryOut,
   BodyIn,
@@ -16,6 +17,7 @@ import type {
   CurrentSessionOut,
   ExerciseCatalogOut,
   ExerciseVariantIn,
+  FastingIO,
   FeedbackIn,
   FoodIn,
   FoodOut,
@@ -29,15 +31,18 @@ import type {
   NutritionDayOut,
   NutritionPlanIn,
   NutritionPlanOut,
+  OffProductOut,
   OneRepMaxIn,
   OneRepMaxOut,
   ProgressOut,
   PlanGridOut,
   PrescriptionIn,
   PrescriptionOut,
+  RecipeIn,
   SessionOut,
   SetLogIn,
   SyncResult,
+  TrendWeekOut,
   TokenPair,
   UserOut,
   WeightIn,
@@ -357,4 +362,33 @@ export async function updateFood(foodId: string, body: FoodIn): Promise<FoodOut>
 
 export async function deleteFood(foodId: string): Promise<void> {
   return request<void>(`/foods/${foodId}`, { method: 'DELETE' });
+}
+
+export async function activityCatalog(): Promise<ActivityCatalogOut[]> {
+  return request<ActivityCatalogOut[]>('/activities');
+}
+
+export async function listFasting(athleteId: string): Promise<FastingIO[]> {
+  return request<FastingIO[]>(`/athletes/${athleteId}/fasting`);
+}
+
+export async function nutritionTrend(
+  athleteId: string,
+  to: string,
+  weeks = 8,
+): Promise<TrendWeekOut[]> {
+  return request<TrendWeekOut[]>(`/athletes/${athleteId}/nutrition/trend?to=${to}&weeks=${weeks}`);
+}
+
+/** Necesita señal: a Open Food Facts lo consulta el servidor. */
+export async function searchOff(q: string): Promise<OffProductOut[]> {
+  return request<OffProductOut[]>(`/foods/off?q=${encodeURIComponent(q)}`);
+}
+
+export async function importOff(code: string): Promise<FoodOut> {
+  return request<FoodOut>(`/foods/off/${encodeURIComponent(code)}`, { method: 'POST' });
+}
+
+export async function createRecipe(body: RecipeIn): Promise<FoodOut> {
+  return request<FoodOut>('/foods/recipe', { method: 'POST', body });
 }

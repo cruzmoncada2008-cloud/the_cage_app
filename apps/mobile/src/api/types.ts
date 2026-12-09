@@ -605,6 +605,10 @@ export interface NutritionPlanOut {
   restProteinG: number | null;
   restCarbsG: number | null;
   restFatG: number | null;
+  /** Solo informativo: lo que mueve las kcal es el ritmo. */
+  targetWeightKg: number | null;
+  /** kg por semana; negativo = bajar. Si está, manda sobre la fase. */
+  weeklyRateKg: number | null;
 }
 export type NutritionPlanIn = NutritionPlanOut;
 
@@ -625,7 +629,7 @@ export interface FoodIn {
 export interface FoodOut extends FoodIn {
   id: string;
   nameNorm: string;
-  source: 'incap' | 'custom';
+  source: 'incap' | 'custom' | 'off';
   updatedAt: string;
   /** Solo en una sincronización con `since`: hay que quitarlo de la copia. */
   deleted: boolean;
@@ -665,4 +669,67 @@ export interface NutritionDayOut {
   targets: MacrosOut | null;
   totals: MacrosOut;
   meals: MealOut[];
+  waterMl: number;
+  /** null si no hay peso apuntado. */
+  waterGoalMl: number | null;
+  water: WaterOut[];
+  activities: ActivityOut[];
+  /** Lo que suman las actividades a la meta del día. */
+  activityKcal: number;
+}
+
+export interface WaterOut {
+  clientId: string;
+  day: string;
+  ml: number;
+}
+
+export interface ActivityCatalogOut {
+  code: string;
+  name: string;
+  met: number;
+}
+export interface ActivityIn {
+  clientId: string;
+  day: string;
+  activity: string;
+  minutes: number;
+}
+export interface ActivityOut extends ActivityIn {
+  name: string;
+  /** Las calcula el servidor con el último peso. */
+  kcal: number;
+}
+
+export interface FastingIO {
+  clientId: string;
+  startedAt: string;
+  endedAt: string | null;
+  goalHours: number;
+}
+
+export interface TrendWeekOut {
+  /** El lunes de esa semana. */
+  weekStart: string;
+  daysLogged: number;
+  avgKcal: number | null;
+  avgProteinG: number | null;
+}
+
+/** Un producto de Open Food Facts todavía sin importar. Por 100 g. */
+export interface OffProductOut {
+  code: string;
+  name: string;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+export interface RecipeIn {
+  name: string;
+  ingredients: { foodId: string; grams: number }[];
+  /** El peso del plato ya hecho; sin él, la suma de los ingredientes. */
+  cookedWeightG: number | null;
+  portions: PortionIO[];
 }

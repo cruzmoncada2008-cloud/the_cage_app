@@ -21,7 +21,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
 
-import type { NutritionDayOut } from '@/api/types';
+import type { ActivityCatalogOut, FastingIO, NutritionDayOut, WaterOut } from '@/api/types';
 import { PressScale } from '@/components/PressScale';
 import { newClientId } from '@/db';
 import { type LocalFood, listLocalMeals, removeLocalMeal, saveLocalMeal } from '@/db/nutrition';
@@ -32,6 +32,8 @@ import {
   type MealSlot,
   copyMeal,
   localDay,
+  mergeEntries,
+  pendingTracking,
   mealMacros,
   shiftDay,
   sumMacros,
@@ -39,14 +41,23 @@ import {
 } from '@/lib/nutrition';
 import { handlePaymentRequired } from '@/stores/auth';
 import { useSync } from '@/stores/sync';
-import { refreshDays, refreshFoods } from '@/sync/nutrition';
-import { enqueueMeal, enqueueMealDelete } from '@/sync/queue';
+import type { UnsentRow } from '@/lib/unsent';
+import {
+  activityCatalogCached,
+  currentFast,
+  refreshDays,
+  refreshFoods,
+  saveCurrentFast,
+} from '@/sync/nutrition';
+import { enqueueMeal, enqueueMealDelete, enqueueNutri, unsentRows } from '@/sync/queue';
 import { color, palette, radius, space, type } from '@/theme/tokens';
 
 import { AddMealSheet } from './AddMealSheet';
 import { BodyPanel } from './ProfileView';
 import { DaySummary } from './DaySummary';
 import { MealDetailSheet, MealSection } from './MealSection';
+import { TrendView } from './TrendView';
+import { ActivitiesCard, AddActivitySheet, type DayActivity, FastingCard, WaterCard } from './Tracking';
 
 const MEAL_LABEL: Record<MealSlot, string> = {
   desayuno: 'Desayuno',
@@ -67,8 +78,22 @@ export function DayView({ athleteId }: { athleteId: string }) {
   const [adding, setAdding] = useState<MealSlot | null>(null);
   const [editingBody, setEditingBody] = useState(false);
   const [viewing, setViewing] = useState<LocalMeal | null>(null);
+  const [rows, setRows] = useState<UnsentRow[]>([]);
+  const [catalog, setCatalog] = useState<ActivityCatalogOut[]>([]);
+  const [addingActivity, setAddingActivity] = useState(false);
+  const [fast, setFast] = useState<FastingIO | null>(null);
+  const [showTrend, setShowTrend] = useState(false);
 
-  const loadLocal = useCallback(async () => setMeals(await listLocalMeals(day)), [day]);
+  const loadLocal = useCallback(async () => {
+    setMeals(await listLocalMeals(day));
+    setRows(await unsentRows());
+  }, [day]);
+
+  // Una vez: la lista de actividades y el ayuno en curso.
+  useEffect(() => {
+    void activityCatalogCached().then(setCatalog).catch(handlePaymentRequired);
+    void currentFast(athleteId).then(setFast).catch(handlePaymentRequired);
+  }, [athleteId]);
 
   const refresh = useCallback(
     async (from: string, to: string) => {
@@ -153,7 +178,55 @@ export function DayView({ athleteId }: { athleteId: string }) {
     [athleteId, loadLocal, sync],
   );
 
+  /** Agua, actividades y ayuno: a la cola, y se pinta con lo pendiente. */
+  const track = async (
+    entity: 'water' | 'activity' | 'fasting',
+    method: 'POST' | 'DELETE',
+    clientId: string,
+    body?: unknown,
+    view?: unknown,
+  ) => {
+    const base = { water: 'water', activity: 'activities', fasting: 'fasting' }[entity];
+    const path = `/athletes/${athleteId}/${base}`;
+    await enqueueNutri(
+      method === 'DELETE'
+        ? { entity, method, clientId, path: `${path}/${clientId}` }
+        : { entity, method, clientId, path, body, view },
+    );
+    await loadLocal();
+    void sync();
+  };
+
+  const addActivity = (a: ActivityCatalogOut, minutes: number) => {
+    const clientId = newClientId();
+    void track('activity', 'POST', clientId, { clientId, day, activity: a.code, minutes }, { name: a.name });
+  };
+
+  const startFast = async (goalHours: number) => {
+    const f: FastingIO = {
+      clientId: newClientId(),
+      startedAt: new Date().toISOString(),
+      endedAt: null,
+      goalHours,
+    };
+    await saveCurrentFast(f);
+    setFast(f);
+    await track('fasting', 'POST', f.clientId, f);
+  };
+
+  const endFast = async (f: FastingIO) => {
+    await saveCurrentFast(null);
+    setFast(null);
+    await track('fasting', 'POST', f.clientId, { ...f, endedAt: new Date().toISOString() });
+  };
+
   const dayInfo = info[day];
+  const water = mergeEntries<WaterOut>(dayInfo?.water ?? [], pendingTracking(rows, 'water'), day);
+  const activities = mergeEntries<DayActivity>(
+    dayInfo?.activities ?? [],
+    pendingTracking(rows, 'activity'),
+    day,
+  );
   const totals = sumMacros(meals);
   const targets = dayInfo?.targets ?? null;
 
@@ -233,14 +306,43 @@ export function DayView({ athleteId }: { athleteId: string }) {
         />
       ))}
 
+      <ActivitiesCard
+        activities={activities}
+        extraKcal={dayInfo?.activityKcal ?? 0}
+        onAdd={() => setAddingActivity(true)}
+        onRemove={(a) => void track('activity', 'DELETE', a.clientId)}
+      />
+      <WaterCard
+        entries={water}
+        goalMl={dayInfo?.waterGoalMl ?? null}
+        onAdd={(ml) => {
+          const clientId = newClientId();
+          void track('water', 'POST', clientId, { clientId, day, ml });
+        }}
+        onUndo={(w) => void track('water', 'DELETE', w.clientId)}
+      />
+      {day === today ? (
+        <FastingCard current={fast} onStart={(h) => void startFast(h)} onEnd={(f) => void endFast(f)} />
+      ) : null}
+
       <Pressable onPress={() => setEditingBody(true)} accessibilityRole="button" hitSlop={8}>
         <Text style={styles.link}>Perfil corporal y peso</Text>
       </Pressable>
+      <Pressable onPress={() => setShowTrend((v) => !v)} accessibilityRole="button" hitSlop={8}>
+        <Text style={styles.link}>{showTrend ? 'Cerrar tendencia' : 'Tendencia: peso y semanas'}</Text>
+      </Pressable>
+      {showTrend ? <TrendView athleteId={athleteId} /> : null}
 
       <AddMealSheet
         slot={adding}
         onSave={(slot, food, grams) => void add(slot, food, grams)}
         onClose={() => setAdding(null)}
+      />
+      <AddActivitySheet
+        visible={addingActivity}
+        catalog={catalog}
+        onSave={addActivity}
+        onClose={() => setAddingActivity(false)}
       />
       <MealDetailSheet
         meal={viewing}

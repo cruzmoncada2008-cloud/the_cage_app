@@ -21,7 +21,7 @@
  * saltarse su turno.
  */
 
-import { ApiError } from '@/api/client';
+import { ApiError, request } from '@/api/client';
 import {
   completeSession,
   deleteMeal,
@@ -32,6 +32,7 @@ import {
 } from '@/api/endpoints';
 import { openDb } from '@/db';
 import type { FeedbackIn, MealIn, SetLogIn, WeightIn } from '@/api/types';
+import type { NutriPayload } from '@/lib/nutrition';
 import type { UnsentRow } from '@/lib/unsent';
 
 export type QueueKind =
@@ -40,7 +41,9 @@ export type QueueKind =
   | 'complete'
   | 'meal_upsert'
   | 'meal_delete'
-  | 'weight';
+  | 'weight'
+  /** Agua, actividades y ayuno: una petición tal cual (ver NutriPayload). */
+  | 'nutri';
 
 interface QueueRow {
   id: number;
@@ -123,6 +126,11 @@ export async function enqueueMealDelete(athleteId: string, clientId: string): Pr
 
 export async function enqueueWeight(athleteId: string, body: WeightIn): Promise<void> {
   await enqueue('weight', body.clientId, { athleteId, body });
+}
+
+/** Agua, actividades y ayuno. Idempotentes por `clientId`, como las comidas. */
+export async function enqueueNutri(p: NutriPayload): Promise<void> {
+  await enqueue('nutri', p.clientId, p);
 }
 
 // ── Vaciar ──────────────────────────────────────────────────────────────────
@@ -263,6 +271,11 @@ async function send(row: QueueRow): Promise<void> {
     case 'weight': {
       const { athleteId, body } = payload as unknown as { athleteId: string; body: WeightIn };
       await postWeight(athleteId, body);
+      return;
+    }
+    case 'nutri': {
+      const { method, path, body } = payload as unknown as NutriPayload;
+      await request<unknown>(path, { method, body });
       return;
     }
   }

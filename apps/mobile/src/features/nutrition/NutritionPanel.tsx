@@ -34,6 +34,7 @@ import { color, palette, radius, space, type } from '@/theme/tokens';
 import { DaySummary } from './DaySummary';
 import { FoodEditor } from './FoodEditor';
 import { Segmented } from './Segmented';
+import { TrendView } from './TrendView';
 
 const PHASES: { value: NutritionPhase; label: string }[] = [
   { value: 'mantener', label: 'Mantener' },
@@ -48,7 +49,17 @@ const ACTIVITY_LABEL: Record<BodyOut['activityLevel'], string> = {
   muy_activo: 'muy activo',
 };
 
-type TargetKey = Exclude<keyof NutritionPlanOut, 'phase'>;
+type TargetKey = Exclude<keyof NutritionPlanOut, 'phase' | 'targetWeightKg' | 'weeklyRateKg'>;
+
+/** kg por semana. "Según la fase" = null: manda el ajuste fijo de la fase. */
+const RATES: { value: string; label: string }[] = [
+  { value: 'fase', label: 'Según la fase' },
+  { value: '-0.75', label: '−0.75' },
+  { value: '-0.5', label: '−0.5' },
+  { value: '-0.25', label: '−0.25' },
+  { value: '0.25', label: '+0.25' },
+  { value: '0.5', label: '+0.5' },
+];
 
 const TARGET_ROWS: { label: string; training: TargetKey; rest: TargetKey }[] = [
   { label: 'kcal', training: 'trainingKcal', rest: 'restKcal' },
@@ -79,6 +90,7 @@ export function NutritionPanel({ athleteId }: { athleteId: string }) {
     [athleteId],
   );
   const [showFoods, setShowFoods] = useState(false);
+  const [showTrend, setShowTrend] = useState(false);
 
   return (
     <View style={styles.panel}>
@@ -95,6 +107,10 @@ export function NutritionPanel({ athleteId }: { athleteId: string }) {
           <Week days={remote.data.days} />
         </>
       ) : null}
+      <Pressable onPress={() => setShowTrend((v) => !v)} accessibilityRole="button">
+        <Text style={styles.link}>{showTrend ? 'Cerrar tendencia' : 'Tendencia: peso y semanas'}</Text>
+      </Pressable>
+      {showTrend ? <TrendView athleteId={athleteId} /> : null}
       <Pressable onPress={() => setShowFoods((v) => !v)} accessibilityRole="button">
         <Text style={styles.link}>{showFoods ? 'Cerrar alimentos del gym' : 'Alimentos del gym'}</Text>
       </Pressable>
@@ -157,6 +173,31 @@ function PlanEditor({
         value={draft.phase}
         onChange={(phase) => setDraft((d) => ({ ...d, phase }))}
       />
+      <Segmented
+        label="Ritmo (kg por semana)"
+        options={RATES}
+        columns={3}
+        value={draft.weeklyRateKg === null ? 'fase' : String(draft.weeklyRateKg)}
+        onChange={(v) => setDraft((d) => ({ ...d, weeklyRateKg: v === 'fase' ? null : Number(v) }))}
+      />
+      <View style={styles.tableRow}>
+        <Text style={styles.cellLabel}>Peso objetivo kg</Text>
+        <TextInput
+          style={styles.cellInput}
+          value={draft.targetWeightKg === null ? '' : String(draft.targetWeightKg)}
+          onChangeText={(t) => {
+            const n = Number(t.replace(',', '.'));
+            setDraft((d) => ({
+              ...d,
+              targetWeightKg: t.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null,
+            }));
+          }}
+          keyboardType="decimal-pad"
+          placeholder="—"
+          placeholderTextColor={color.textFaint}
+          accessibilityLabel="Peso objetivo en kilos"
+        />
+      </View>
       <Text style={styles.help}>Vacío = lo calcula la app. Lo que escribas manda.</Text>
       <View style={styles.tableHead}>
         <Text style={[styles.cellLabel, styles.th]} />
@@ -232,6 +273,19 @@ function Week({ days }: { days: NutritionDayOut[] }) {
                 </Text>
               ))
             )
+          ) : null}
+          {open === d.day ? (
+            <>
+              {d.activities.map((a) => (
+                <Text key={a.clientId} style={styles.help}>
+                  Actividad · {a.name} · {a.minutes} min · +{a.kcal} kcal
+                </Text>
+              ))}
+              <Text style={styles.help}>
+                Agua · {(d.waterMl / 1000).toFixed(2)}
+                {d.waterGoalMl ? ` / ${(d.waterGoalMl / 1000).toFixed(1)}` : ''} L
+              </Text>
+            </>
           ) : null}
         </View>
       ))}

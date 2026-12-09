@@ -283,3 +283,71 @@ export function rescaleMeal(m: LocalMeal, grams: number): LocalMeal {
 export function copyMeal(m: LocalMeal, eatenOn: string, meal: MealSlot, clientId: string): LocalMeal {
   return { ...m, clientId, eatenOn, meal };
 }
+
+// ── Agua, actividades y ayuno ───────────────────────────────────────────────
+
+export type TrackEntity = 'water' | 'activity' | 'fasting';
+
+/** Lo que va en la cola para agua, actividades y ayuno (tipo `nutri`). */
+export interface NutriPayload {
+  entity: TrackEntity;
+  method: 'POST' | 'DELETE';
+  path: string;
+  clientId: string;
+  body?: unknown;
+  /** Solo para pintar mientras sigue en la cola (no se manda). */
+  view?: unknown;
+}
+
+export interface PendingTracking<T> {
+  upserts: T[];
+  deletes: Set<string>;
+}
+
+/**
+ * Lo que sigue en la cola de un tipo. El último envío de cada `clientId`
+ * gana; lo que trae `view` se suma a lo que se pinta.
+ */
+export function pendingTracking<T extends { clientId: string }>(
+  rows: UnsentRow[],
+  entity: TrackEntity,
+): PendingTracking<T> {
+  const upserts = new Map<string, T>();
+  const deletes = new Set<string>();
+  for (const row of rows) {
+    if (row.kind !== 'nutri') continue;
+    const p = row.payload as NutriPayload;
+    if (p.entity !== entity) continue;
+    if (p.method === 'DELETE') {
+      upserts.delete(p.clientId);
+      deletes.add(p.clientId);
+    } else {
+      deletes.delete(p.clientId);
+      upserts.set(p.clientId, { ...(p.body as T), ...(p.view as object | undefined) });
+    }
+  }
+  return { upserts: [...upserts.values()], deletes };
+}
+
+/** Lo del servidor más lo pendiente de ese día, menos lo borrado sin avisar. */
+export function mergeEntries<T extends { clientId: string; day: string }>(
+  server: T[],
+  pending: PendingTracking<T>,
+  day: string,
+): T[] {
+  const byId = new Map<string, T>();
+  for (const e of server) byId.set(e.clientId, e);
+  for (const e of pending.upserts) if (e.day === day) byId.set(e.clientId, e);
+  for (const id of pending.deletes) byId.delete(id);
+  return [...byId.values()];
+}
+
+/** Cuánto lleva un ayuno. Nunca negativo (un reloj atrasado no da "-3 min"). */
+export function fastElapsed(
+  startedAt: string,
+  now: Date = new Date(),
+): { hours: number; minutes: number; ms: number } {
+  const ms = Math.max(0, now.getTime() - new Date(startedAt).getTime());
+  const totalMin = Math.floor(ms / 60_000);
+  return { hours: Math.floor(totalMin / 60), minutes: totalMin % 60, ms };
+}
