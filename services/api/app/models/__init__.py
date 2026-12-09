@@ -14,13 +14,16 @@ from app.models.logging import (
     TrainingSession,
 )
 from app.models.nutrition import (
+    ActivityLog,
     AthleteBody,
     BodyWeight,
+    FastingSession,
     Food,
     FoodSource,
     MealEntry,
     MealSlot,
     NutritionPlan,
+    WaterIntake,
 )
 from app.models.training import (
     DEFAULT_REST_SECONDS,
@@ -45,12 +48,14 @@ from app.models.user import (
 
 __all__ = [
     "DEFAULT_REST_SECONDS",
+    "ActivityLog",
     "AthleteBody",
     "BodyWeight",
     "Base",
     "CoachAthlete",
     "ExerciseCatalog",
     "ExerciseFeedback",
+    "FastingSession",
     "Food",
     "FoodSource",
     "MealEntry",
@@ -72,4 +77,5 @@ __all__ = [
     "TrainingSession",
     "User",
     "UserRole",
+    "WaterIntake",
 ]

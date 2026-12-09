@@ -38,12 +38,14 @@ from app.models.nutrition import normalize_name
 from tests.conftest import _alembic_config
 
 EXPECTED_TABLES = {
+    "activity_logs",
     "alembic_version",
     "athlete_bodies",
     "body_weights",
     "coach_athletes",
     "exercise_catalog",
     "exercise_feedback",
+    "fasting_sessions",
     "foods",
     "meal_entries",
     "memberships",
@@ -58,6 +60,7 @@ EXPECTED_TABLES = {
     "set_logs",
     "training_sessions",
     "users",
+    "water_intakes",
 }
 
 
@@ -547,3 +550,13 @@ async def test_un_alimento_con_comidas_no_se_borra_de_verdad(session: AsyncSessi
     await session.delete(food)
     with pytest.raises(IntegrityError):
         await session.flush()
+
+
+@pytest.mark.asyncio
+async def test_un_alimento_de_open_food_facts_es_valido(session: AsyncSession) -> None:
+    """El CHECK del origen tiene que aceptar `off` (lo agrega la migración)."""
+    f = _food()
+    f.source = "off"
+    f.source_code = "7501055300846"
+    session.add(f)
+    await session.flush()

@@ -45,6 +45,8 @@ class FoodSource(StrEnum):
     INCAP = "incap"
     #: Lo que agrega un coach: platos tipicos, productos de la zona.
     CUSTOM = "custom"
+    #: Importado de Open Food Facts por su código de barras. Solo lectura.
+    OFF = "off"
 
 
 class MealSlot(StrEnum):
@@ -103,6 +105,14 @@ class NutritionPlan(Base, TimestampMixin):
     __tablename__ = "nutrition_plans"
     __table_args__ = (
         enum_check("phase", Phase, "fase_valida"),
+        CheckConstraint(
+            "target_weight_kg IS NULL OR target_weight_kg BETWEEN 20 AND 400",
+            name="peso_objetivo_valido",
+        ),
+        CheckConstraint(
+            "weekly_rate_kg IS NULL OR weekly_rate_kg BETWEEN -1 AND 1",
+            name="ritmo_valido",
+        ),
         *(
             CheckConstraint(f"{col} IS NULL OR {col} >= 0", name=f"{col}_no_negativo")
             for col in (
@@ -130,6 +140,10 @@ class NutritionPlan(Base, TimestampMixin):
     rest_protein_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rest_carbs_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rest_fat_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: El peso al que se apunta. Solo informativo: lo que mueve las kcal es el ritmo.
+    target_weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    #: kg por semana (negativo = bajar). Si está, manda sobre el ajuste de la fase.
+    weekly_rate_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     set_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -196,3 +210,60 @@ class MealEntry(Base, TimestampMixin):
 
     athlete: Mapped[User] = relationship()
     food: Mapped[Food] = relationship()
+
+
+class WaterIntake(Base, TimestampMixin):
+    """Un vaso (o lo que sea) de agua. Se borra de forma suave para poder deshacer."""
+
+    __tablename__ = "water_intakes"
+    __table_args__ = (CheckConstraint("ml BETWEEN 1 AND 3000", name="ml_valido"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    client_id: Mapped[str] = mapped_column(String(36), unique=True, nullable=False)
+    athlete_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    ml: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ActivityLog(Base, TimestampMixin):
+    """Una actividad fuera del gym. Guarda las kcal calculadas el día que se
+    apuntó (como las comidas): cambiar de peso no reescribe el historial."""
+
+    __tablename__ = "activity_logs"
+    __table_args__ = (CheckConstraint("minutes BETWEEN 1 AND 600", name="minutos_validos"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    client_id: Mapped[str] = mapped_column(String(36), unique=True, nullable=False)
+    athlete_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    #: Código de `app/domain/activities.py`.
+    activity: Mapped[str] = mapped_column(String(30), nullable=False)
+    minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    kcal: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FastingSession(Base, TimestampMixin):
+    """Un ayuno: empieza, y termina cuando el atleta lo corta (o nunca, si sigue)."""
+
+    __tablename__ = "fasting_sessions"
+    __table_args__ = (
+        CheckConstraint("goal_hours BETWEEN 1 AND 72", name="meta_valida"),
+        CheckConstraint(
+            "ended_at IS NULL OR ended_at >= started_at", name="fin_despues_de_inicio"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    client_id: Mapped[str] = mapped_column(String(36), unique=True, nullable=False)
+    athlete_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    goal_hours: Mapped[int] = mapped_column(Integer, nullable=False)
