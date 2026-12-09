@@ -14,7 +14,8 @@ from datetime import UTC, date, datetime, time, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dto import MacrosOut, MealOut, NutritionDayOut
+from app.api.dto import ActivityOut, MacrosOut, MealOut, NutritionDayOut, TrendWeekOut
+from app.domain.activities import ACTIVITIES
 from app.domain.nutrition import (
     ActivityLevel,
     Body,
@@ -24,8 +25,10 @@ from app.domain.nutrition import (
     Targets,
     age_on,
     daily_targets,
+    water_goal_ml,
 )
 from app.models import (
+    ActivityLog,
     AthleteBody,
     BodyWeight,
     MealEntry,
@@ -35,6 +38,7 @@ from app.models import (
     SessionExercise,
     SetLog,
     TrainingSession,
+    WaterIntake,
 )
 
 #: ponytail: hora local fija del gym. Nicaragua no tiene horario de verano, y
@@ -120,14 +124,7 @@ async def build_days(
     """Un elemento por dia del rango, tambien los vacios."""
     body = await session.get(AthleteBody, athlete_id)
     plan = await session.get(NutritionPlan, athlete_id)
-    weight = (
-        await session.execute(
-            select(BodyWeight.kg)
-            .where(BodyWeight.athlete_id == athlete_id)
-            .order_by(BodyWeight.measured_on.desc(), BodyWeight.created_at.desc())
-            .limit(1)
-        )
-    ).scalar_one_or_none()
+    weight = await latest_weight(session, athlete_id)
 
     meals = (
         await session.execute(
@@ -143,6 +140,34 @@ async def build_days(
     for m in meals:
         by_day.setdefault(m.eaten_on, []).append(m)
 
+    water: dict[date, int] = {}
+    for w in (
+        await session.execute(
+            select(WaterIntake).where(
+                WaterIntake.athlete_id == athlete_id,
+                WaterIntake.deleted_at.is_(None),
+                WaterIntake.day >= start,
+                WaterIntake.day <= end,
+            )
+        )
+    ).scalars():
+        water[w.day] = water.get(w.day, 0) + w.ml
+
+    acts: dict[date, list[ActivityLog]] = {}
+    for a in (
+        await session.execute(
+            select(ActivityLog)
+            .where(
+                ActivityLog.athlete_id == athlete_id,
+                ActivityLog.deleted_at.is_(None),
+                ActivityLog.day >= start,
+                ActivityLog.day <= end,
+            )
+            .order_by(ActivityLog.created_at)
+        )
+    ).scalars():
+        acts.setdefault(a.day, []).append(a)
+
     trained = await training_days(session, athlete_id, start, end)
     phase = Phase(plan.phase) if plan is not None else Phase.MANTENER
 
@@ -151,6 +176,8 @@ async def build_days(
     while day <= end:
         rows = sorted(by_day.get(day, []), key=lambda m: (MEAL_ORDER[m.meal], m.created_at))
         training = day in trained
+        day_acts = acts.get(day, [])
+        extra = sum(a.kcal for a in day_acts)
 
         targets = None
         if body is not None and weight is not None:
@@ -161,7 +188,16 @@ async def build_days(
                 weight_kg=weight,
                 activity=ActivityLevel(body.activity_level),
             )
-            targets = _macros(daily_targets(b, phase, training, _overrides(plan, training)))
+            targets = _macros(
+                daily_targets(
+                    b,
+                    phase,
+                    training,
+                    _overrides(plan, training),
+                    extra_kcal=extra,
+                    weekly_rate_kg=plan.weekly_rate_kg if plan is not None else None,
+                )
+            )
 
         totals = MacrosOut(
             kcal=round(sum(m.kcal for m in rows), 1),
@@ -176,7 +212,80 @@ async def build_days(
                 targets=targets,
                 totals=totals,
                 meals=[meal_out(m) for m in rows],
+                water_ml=water.get(day, 0),
+                water_goal_ml=water_goal_ml(weight) if weight is not None else None,
+                activities=[activity_out(a) for a in day_acts],
+                activity_kcal=extra,
             )
         )
         day += timedelta(days=1)
     return days
+
+
+#: ponytail: sin peso apuntado, las actividades se calculan con este. Rechazarlas
+#: haría que la cola del móvil las descartara; el coach ve el peso que falta.
+FALLBACK_WEIGHT_KG = 75.0
+
+
+async def latest_weight(session: AsyncSession, athlete_id: uuid.UUID) -> float | None:
+    return (
+        await session.execute(
+            select(BodyWeight.kg)
+            .where(BodyWeight.athlete_id == athlete_id)
+            .order_by(BodyWeight.measured_on.desc(), BodyWeight.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
+def activity_out(a: ActivityLog) -> ActivityOut:
+    known = ACTIVITIES.get(a.activity)
+    return ActivityOut(
+        client_id=a.client_id,
+        day=a.day,
+        activity=a.activity,
+        name=known.name if known else a.activity,
+        minutes=a.minutes,
+        kcal=a.kcal,
+    )
+
+
+async def weekly_trend(
+    session: AsyncSession, athlete_id: uuid.UUID, end: date, weeks: int
+) -> list[TrendWeekOut]:
+    """Promedio de kcal y proteína por semana (lunes a domingo), de la más vieja
+    a la más nueva. Solo cuentan los días con comida: un día sin apuntar casi
+    siempre es un día que no se apuntó, no un día sin comer."""
+    last_monday = end - timedelta(days=end.weekday())
+    first = last_monday - timedelta(weeks=weeks - 1)
+    rows = (
+        await session.execute(
+            select(MealEntry.eaten_on, MealEntry.kcal, MealEntry.protein_g).where(
+                MealEntry.athlete_id == athlete_id,
+                MealEntry.deleted_at.is_(None),
+                MealEntry.eaten_on >= first,
+                MealEntry.eaten_on <= end,
+            )
+        )
+    ).all()
+    per_day: dict[date, list[float]] = {}
+    for eaten_on, kcal, protein in rows:
+        tot = per_day.setdefault(eaten_on, [0.0, 0.0])
+        tot[0] += kcal
+        tot[1] += protein
+
+    out: list[TrendWeekOut] = []
+    for i in range(weeks):
+        monday = first + timedelta(weeks=i)
+        days = [
+            per_day[d] for d in (monday + timedelta(days=k) for k in range(7)) if d in per_day
+        ]
+        out.append(
+            TrendWeekOut(
+                week_start=monday,
+                days_logged=len(days),
+                avg_kcal=round(sum(d[0] for d in days) / len(days), 1) if days else None,
+                avg_protein_g=round(sum(d[1] for d in days) / len(days), 1) if days else None,
+            )
+        )
+    return out

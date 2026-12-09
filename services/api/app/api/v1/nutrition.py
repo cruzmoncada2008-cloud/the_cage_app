@@ -20,21 +20,54 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import select
 
-from app.api.deps import NO_ENCONTRADO, ActiveUser, SessionDep, readable_athlete
+from app.api.deps import (
+    NO_ENCONTRADO,
+    ActiveUser,
+    SessionDep,
+    coach_leads_athlete,
+    readable_athlete,
+)
 from app.api.dto import (
+    ActivityCatalogOut,
+    ActivityIn,
+    ActivityOut,
     BodyIn,
     BodyOut,
+    FastingIn,
+    FastingOut,
     MealIn,
     MealOut,
     NutritionDayOut,
     NutritionPlanIn,
     NutritionPlanOut,
+    TrendWeekOut,
+    WaterIn,
+    WaterOut,
     WeightIn,
     WeightOut,
 )
+from app.domain.activities import ACTIVITIES, activity_kcal
 from app.domain.nutrition import Phase
-from app.models import AthleteBody, BodyWeight, Food, MealEntry, NutritionPlan, User, UserRole
-from app.services.nutrition import build_days, meal_out
+from app.models import (
+    ActivityLog,
+    AthleteBody,
+    BodyWeight,
+    FastingSession,
+    Food,
+    MealEntry,
+    NutritionPlan,
+    User,
+    UserRole,
+    WaterIntake,
+)
+from app.services.nutrition import (
+    FALLBACK_WEIGHT_KG,
+    activity_out,
+    build_days,
+    latest_weight,
+    meal_out,
+    weekly_trend,
+)
 
 router = APIRouter(prefix="/athletes", tags=["nutricion"])
 
@@ -191,11 +224,12 @@ SOLO_EL_ATLETA = HTTPException(
 MAX_DAYS = 31
 
 
-def _own_meals(user: User, athlete_id: uuid.UUID) -> None:
-    """Solo el propio atleta registra comidas. El coach las ve, no las escribe."""
+async def _own_meals(session: SessionDep, user: User, athlete_id: uuid.UUID) -> None:
+    """Solo el propio atleta registra lo que come y hace. Su coach lo ve pero no
+    lo escribe (403); cualquier otro, incluido un coach ajeno, recibe 404."""
     if user.role == UserRole.ATHLETE and user.id == athlete_id:
         return
-    if user.role == UserRole.COACH:
+    if user.role == UserRole.COACH and await coach_leads_athlete(session, user.id, athlete_id):
         raise SOLO_EL_ATLETA
     raise NO_ENCONTRADO
 
@@ -227,7 +261,7 @@ async def upsert_meal(
     registro: un alimento borrado se sigue aceptando, porque la cola del movil
     descartaria un 4xx y la comida se perderia.
     """
-    _own_meals(user, athlete_id)
+    await _own_meals(session, user, athlete_id)
 
     food = await session.get(Food, body.food_id)
     if food is None:
@@ -263,7 +297,7 @@ async def delete_meal(
 ) -> Response:
     """Borrado suave. 204 siempre, tambien si no existe o ya estaba borrada:
     el reenvio de la cola tiene que poder repetirse sin error."""
-    _own_meals(user, athlete_id)
+    await _own_meals(session, user, athlete_id)
     row = (
         await session.execute(
             select(MealEntry).where(
@@ -275,3 +309,169 @@ async def delete_meal(
         row.deleted_at = datetime.now(UTC)
         await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ── Agua ─────────────────────────────────────────────────────────────────────
+
+
+@router.post("/{athlete_id}/water", response_model=WaterOut)
+async def upsert_water(
+    athlete_id: uuid.UUID, body: WaterIn, session: SessionDep, user: ActiveUser
+) -> WaterOut:
+    """Idempotente por `clientId`, como las comidas."""
+    await _own_meals(session, user, athlete_id)
+    row = (
+        await session.execute(
+            select(WaterIntake).where(WaterIntake.client_id == body.client_id)
+        )
+    ).scalar_one_or_none()
+    if row is not None and row.athlete_id != athlete_id:
+        raise NO_ENCONTRADO
+    if row is None:
+        row = WaterIntake(client_id=body.client_id, athlete_id=athlete_id)
+        session.add(row)
+    row.day = body.day
+    row.ml = body.ml
+    row.deleted_at = None
+    await session.commit()
+    return WaterOut.model_validate(row)
+
+
+@router.delete("/{athlete_id}/water/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_water(
+    athlete_id: uuid.UUID, client_id: str, session: SessionDep, user: ActiveUser
+) -> Response:
+    await _own_meals(session, user, athlete_id)
+    row = (
+        await session.execute(
+            select(WaterIntake).where(
+                WaterIntake.client_id == client_id, WaterIntake.athlete_id == athlete_id
+            )
+        )
+    ).scalar_one_or_none()
+    if row is not None and row.deleted_at is None:
+        row.deleted_at = datetime.now(UTC)
+        await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ── Actividades fuera del gym ────────────────────────────────────────────────
+
+catalog_router = APIRouter(prefix="/activities", tags=["actividades"])
+
+
+@catalog_router.get("", response_model=list[ActivityCatalogOut])
+async def activity_catalog(_user: ActiveUser) -> list[ActivityCatalogOut]:
+    return [
+        ActivityCatalogOut(code=a.code, name=a.name, met=a.met) for a in ACTIVITIES.values()
+    ]
+
+
+@router.post("/{athlete_id}/activities", response_model=ActivityOut)
+async def upsert_activity(
+    athlete_id: uuid.UUID, body: ActivityIn, session: SessionDep, user: ActiveUser
+) -> ActivityOut:
+    """Las kcal las calcula el servidor con el último peso (o 75 kg si no hay)."""
+    await _own_meals(session, user, athlete_id)
+    known = ACTIVITIES.get(body.activity)
+    if known is None:
+        # El móvil elige del catálogo: esto solo pasa con una petición mal hecha.
+        raise HTTPException(status_code=422, detail="Actividad desconocida")
+    weight = await latest_weight(session, athlete_id) or FALLBACK_WEIGHT_KG
+
+    row = (
+        await session.execute(
+            select(ActivityLog).where(ActivityLog.client_id == body.client_id)
+        )
+    ).scalar_one_or_none()
+    if row is not None and row.athlete_id != athlete_id:
+        raise NO_ENCONTRADO
+    if row is None:
+        row = ActivityLog(client_id=body.client_id, athlete_id=athlete_id)
+        session.add(row)
+    row.day = body.day
+    row.activity = known.code
+    row.minutes = body.minutes
+    row.kcal = activity_kcal(known.met, weight, body.minutes)
+    row.deleted_at = None
+    await session.commit()
+    return activity_out(row)
+
+
+@router.delete("/{athlete_id}/activities/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_activity(
+    athlete_id: uuid.UUID, client_id: str, session: SessionDep, user: ActiveUser
+) -> Response:
+    await _own_meals(session, user, athlete_id)
+    row = (
+        await session.execute(
+            select(ActivityLog).where(
+                ActivityLog.client_id == client_id, ActivityLog.athlete_id == athlete_id
+            )
+        )
+    ).scalar_one_or_none()
+    if row is not None and row.deleted_at is None:
+        row.deleted_at = datetime.now(UTC)
+        await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ── Ayuno ────────────────────────────────────────────────────────────────────
+
+
+@router.post("/{athlete_id}/fasting", response_model=FastingOut)
+async def upsert_fasting(
+    athlete_id: uuid.UUID, body: FastingIn, session: SessionDep, user: ActiveUser
+) -> FastingOut:
+    """Empezar, y terminar reenviando el mismo `clientId` con `endedAt`."""
+    await _own_meals(session, user, athlete_id)
+    row = (
+        await session.execute(
+            select(FastingSession).where(FastingSession.client_id == body.client_id)
+        )
+    ).scalar_one_or_none()
+    if row is not None and row.athlete_id != athlete_id:
+        raise NO_ENCONTRADO
+    if row is None:
+        row = FastingSession(client_id=body.client_id, athlete_id=athlete_id)
+        session.add(row)
+    row.started_at = body.started_at
+    row.ended_at = body.ended_at
+    row.goal_hours = body.goal_hours
+    await session.commit()
+    return FastingOut.model_validate(row)
+
+
+@router.get("/{athlete_id}/fasting", response_model=list[FastingOut])
+async def list_fasting(
+    athlete_id: uuid.UUID,
+    session: SessionDep,
+    user: ActiveUser,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+) -> list[FastingOut]:
+    """Del más reciente al más viejo."""
+    await readable_athlete(session, user, athlete_id)
+    rows = (
+        await session.execute(
+            select(FastingSession)
+            .where(FastingSession.athlete_id == athlete_id)
+            .order_by(FastingSession.started_at.desc())
+            .limit(limit)
+        )
+    ).scalars()
+    return [FastingOut.model_validate(r) for r in rows]
+
+
+# ── Tendencia ────────────────────────────────────────────────────────────────
+
+
+@router.get("/{athlete_id}/nutrition/trend", response_model=list[TrendWeekOut])
+async def nutrition_trend(
+    athlete_id: uuid.UUID,
+    session: SessionDep,
+    user: ActiveUser,
+    end: Annotated[date, Query(alias="to")],
+    weeks: Annotated[int, Query(ge=1, le=26)] = 8,
+) -> list[TrendWeekOut]:
+    await readable_athlete(session, user, athlete_id)
+    return await weekly_trend(session, athlete_id, end, weeks)

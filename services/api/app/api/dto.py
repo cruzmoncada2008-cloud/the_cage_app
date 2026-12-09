@@ -944,6 +944,10 @@ class NutritionPlanIn(ApiModel):
     rest_protein_g: int | None = Field(default=None, ge=0, le=1000)
     rest_carbs_g: int | None = Field(default=None, ge=0, le=2000)
     rest_fat_g: int | None = Field(default=None, ge=0, le=1000)
+    #: Solo informativo: lo que mueve las kcal es el ritmo.
+    target_weight_kg: float | None = Field(default=None, ge=20, le=400)
+    #: kg por semana; negativo = bajar. Si está, manda sobre el ajuste de la fase.
+    weekly_rate_kg: float | None = Field(default=None, ge=-1, le=1)
 
 
 class NutritionPlanOut(NutritionPlanIn):
@@ -1020,6 +1024,65 @@ class MacrosOut(ApiModel):
     fat_g: float
 
 
+class WaterIn(ApiModel):
+    client_id: str = Field(min_length=1, max_length=36)
+    day: date
+    ml: int = Field(ge=1, le=3000)
+
+
+class WaterOut(WaterIn):
+    pass
+
+
+class ActivityCatalogOut(ApiModel):
+    code: str
+    name: str
+    met: float
+
+
+class ActivityIn(ApiModel):
+    client_id: str = Field(min_length=1, max_length=36)
+    day: date
+    #: Código del catálogo (`GET /activities`).
+    activity: str = Field(min_length=1, max_length=30)
+    minutes: int = Field(ge=1, le=600)
+
+
+class ActivityOut(ActivityIn):
+    name: str
+    #: Calculadas por el servidor con el último peso del atleta.
+    kcal: int
+
+
+class FastingIn(ApiModel):
+    """Empezar un ayuno, y terminarlo reenviando el mismo `clientId` con `endedAt`."""
+
+    client_id: str = Field(min_length=1, max_length=36)
+    started_at: datetime
+    ended_at: datetime | None = None
+    goal_hours: int = Field(ge=1, le=72)
+
+    @model_validator(mode="after")
+    def _fin_despues_de_inicio(self) -> FastingIn:
+        if self.ended_at is not None and self.ended_at < self.started_at:
+            raise ValueError("El ayuno no puede terminar antes de empezar")
+        return self
+
+
+class FastingOut(FastingIn):
+    pass
+
+
+class TrendWeekOut(ApiModel):
+    #: El lunes de esa semana.
+    week_start: date
+    #: Días de la semana con al menos una comida apuntada.
+    days_logged: int
+    #: Promedios solo de los días con comida: un día sin apuntar no es un día de ayuno.
+    avg_kcal: float | None
+    avg_protein_g: float | None
+
+
 class NutritionDayOut(ApiModel):
     day: date
     #: Hubo al menos un set hecho ese dia (hora de Managua).
@@ -1028,3 +1091,9 @@ class NutritionDayOut(ApiModel):
     targets: MacrosOut | None
     totals: MacrosOut
     meals: list[MealOut]
+    water_ml: int = 0
+    #: None si no hay peso apuntado.
+    water_goal_ml: int | None = None
+    activities: list[ActivityOut] = []
+    #: Lo que suman las actividades a la meta del día.
+    activity_kcal: int = 0

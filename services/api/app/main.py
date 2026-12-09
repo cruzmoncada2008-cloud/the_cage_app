@@ -76,6 +76,7 @@ for router in (
     foods.router,
     mesocycles.router,
     nutrition.router,
+    nutrition.catalog_router,
     records.router,
     sessions.router,
 ):
