@@ -32,7 +32,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { PressScale } from '@/components/PressScale';
 import { CARD_IN, EASE_OUT, haptic } from '@/lib/motion';
-import { BodyPanel } from '@/features/nutrition/BodyForm';
+import { BodyPanel } from '@/features/nutrition/ProfileView';
 import { RecordsPanel } from '@/features/records/RecordsPanel';
 import { useSession } from '@/stores/session';
 import { THEME_KEY, type ThemePref, color, radius, space, themePref } from '@/theme/tokens';
