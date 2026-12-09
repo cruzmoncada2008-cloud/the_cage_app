@@ -30,6 +30,7 @@ import {
   type LocalMeal,
   MEALS,
   type MealSlot,
+  copyMeal,
   localDay,
   mealMacros,
   shiftDay,
@@ -121,6 +122,26 @@ export function DayView({ athleteId }: { athleteId: string }) {
     await loadLocal();
     void sync();
   };
+
+  /**
+   * Guarda una comida (nueva o cambiada) en el teléfono y la encola. El mismo
+   * `clientId` reemplaza a la anterior: el servidor hace upsert.
+   */
+  const store = useCallback(
+    async (m: LocalMeal) => {
+      await saveLocalMeal(m);
+      await enqueueMeal(athleteId, {
+        clientId: m.clientId,
+        eatenOn: m.eatenOn,
+        meal: m.meal,
+        foodId: m.foodId,
+        grams: m.grams,
+      });
+      await loadLocal();
+      void sync();
+    },
+    [athleteId, loadLocal, sync],
+  );
 
   const remove = useCallback(
     async (m: LocalMeal) => {
@@ -221,7 +242,14 @@ export function DayView({ athleteId }: { athleteId: string }) {
         onSave={(slot, food, grams) => void add(slot, food, grams)}
         onClose={() => setAdding(null)}
       />
-      <MealDetailSheet meal={viewing} onDelete={(m) => void remove(m)} onClose={() => setViewing(null)} />
+      <MealDetailSheet
+        meal={viewing}
+        today={today}
+        onSave={(m) => void store(m)}
+        onCopy={(m) => void store(copyMeal(m, localDay(), m.meal, newClientId()))}
+        onDelete={(m) => void remove(m)}
+        onClose={() => setViewing(null)}
+      />
     </View>
   );
 }

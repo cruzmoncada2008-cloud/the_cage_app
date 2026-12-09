@@ -263,3 +263,23 @@ export function ringRotations(p: number): { right: number; left: number } {
   const theta = Math.min(1, Math.max(0, p)) * 360;
   return { right: Math.min(theta, 180) - 135, left: Math.max(theta, 180) - 135 };
 }
+
+/**
+ * La misma comida con otros gramos. Las macros son lineales, así que se
+ * escalan desde las que ya tiene (no hace falta volver al catálogo). El
+ * servidor las recalcula igual desde el alimento al recibirla.
+ */
+export function rescaleMeal(m: LocalMeal, grams: number): LocalMeal {
+  const per100 = {
+    kcal: (m.kcal / m.grams) * 100,
+    proteinG: (m.proteinG / m.grams) * 100,
+    carbsG: (m.carbsG / m.grams) * 100,
+    fatG: (m.fatG / m.grams) * 100,
+  };
+  return { ...m, grams, ...mealMacros(per100, grams) };
+}
+
+/** Una comida nueva (otro `clientId`) igual a `m`, en otro día y momento. */
+export function copyMeal(m: LocalMeal, eatenOn: string, meal: MealSlot, clientId: string): LocalMeal {
+  return { ...m, clientId, eatenOn, meal };
+}

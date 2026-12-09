@@ -4,6 +4,7 @@ import {
   ageOn,
   bmi,
   bmiLabel,
+  copyMeal,
   datePartsToIso,
   isoToDateParts,
   localDay,
@@ -12,6 +13,7 @@ import {
   normalizeName,
   parsePer100,
   pendingMealIds,
+  rescaleMeal,
   ringRotations,
   rulerIndex,
   rulerValue,
@@ -265,5 +267,26 @@ describe('ringRotations', () => {
   it('fuera de rango se recorta: pasarse de la meta no da otra vuelta', () => {
     expect(ringRotations(1.6)).toEqual(ringRotations(1));
     expect(ringRotations(-1)).toEqual(ringRotations(0));
+  });
+});
+
+describe('rescaleMeal y copyMeal', () => {
+  const base = meal('m1', 160);
+  const arroz = { ...base, kcal: 265.6, proteinG: 4, carbsG: 41.1, fatG: 8.8 };
+
+  it('cambiar los gramos escala las macros (son lineales)', () => {
+    expect(rescaleMeal(arroz, 80)).toMatchObject({
+      clientId: 'm1',
+      grams: 80,
+      kcal: 132.8,
+      proteinG: 2,
+      carbsG: 20.6,
+      fatG: 4.4,
+    });
+  });
+
+  it('copiar crea otra comida (otro id) en el día y momento pedidos, mismas macros', () => {
+    const c = copyMeal(arroz, '2026-12-09', 'cena', 'nuevo');
+    expect(c).toEqual({ ...arroz, clientId: 'nuevo', eatenOn: '2026-12-09', meal: 'cena' });
   });
 });

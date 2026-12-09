@@ -8,14 +8,17 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/PressScale';
 import { Sheet } from '@/components/Sheet';
 import { EASE_OUT, haptic } from '@/lib/motion';
-import { type LocalMeal, sumMacros } from '@/lib/nutrition';
+import { type LocalMeal, type MealSlot, rescaleMeal, stepGrams, sumMacros } from '@/lib/nutrition';
 import { color, palette, radius, space, type } from '@/theme/tokens';
+
+import { Segmented } from './Segmented';
 
 // Fuera del componente: un builder dentro del render se reconstruye cada vez.
 const CARD_IN = FadeIn.duration(200).easing(EASE_OUT);
@@ -89,40 +92,126 @@ export function MealSection({
   );
 }
 
-/** El detalle de una comida apuntada, con la opción de borrarla. */
+const SLOTS: { value: MealSlot; label: string }[] = [
+  { value: 'desayuno', label: 'Desayuno' },
+  { value: 'almuerzo', label: 'Almuerzo' },
+  { value: 'cena', label: 'Cena' },
+  { value: 'merienda', label: 'Merienda' },
+];
+
+/**
+ * El detalle de una comida apuntada: cambiar los gramos o el momento,
+ * copiarla a hoy (lo de siempre: "lo mismo que ayer") o borrarla.
+ */
 export function MealDetailSheet({
   meal,
+  today,
+  onSave,
+  onCopy,
   onDelete,
   onClose,
 }: {
   meal: LocalMeal | null;
+  today: string;
+  onSave: (meal: LocalMeal) => void;
+  onCopy: (meal: LocalMeal) => void;
   onDelete: (meal: LocalMeal) => void;
   onClose: () => void;
 }) {
+  const [gramsText, setGramsText] = useState('');
+  const [slot, setSlot] = useState<MealSlot>('desayuno');
+
+  useEffect(() => {
+    if (!meal) return;
+    setGramsText(String(meal.grams));
+    setSlot(meal.meal);
+  }, [meal]);
+
+  const grams = Number(gramsText.replace(',', '.'));
+  const valid = grams > 0 && grams <= 5000;
+  const preview = meal && valid ? rescaleMeal(meal, grams) : meal;
+  const changed = meal !== null && valid && (grams !== meal.grams || slot !== meal.meal);
+
+  const step = (delta: number) => {
+    haptic.step();
+    setGramsText(String(stepGrams(valid ? grams : 0, delta)));
+  };
+
   return (
     <Sheet visible={meal !== null} onClose={onClose}>
       {(close) =>
-        meal ? (
+        meal && preview ? (
           <>
             <Text style={styles.sheetTitle}>{meal.foodName}</Text>
-            <Text style={[styles.grams, styles.center]}>{meal.grams} g</Text>
-            <View style={styles.macroGrid}>
-              <Macro label="kcal" value={Math.round(meal.kcal)} strong />
-              <Macro label="proteína" value={meal.proteinG} />
-              <Macro label="carbos" value={meal.carbsG} />
-              <Macro label="grasa" value={meal.fatG} />
+
+            <View style={styles.stepper}>
+              <PressScale onPress={() => step(-10)} accessibilityLabel="10 gramos menos" hitSlop={8} style={styles.stepBtn}>
+                <Text style={styles.stepText}>−</Text>
+              </PressScale>
+              <View style={styles.gramsBox}>
+                <TextInput
+                  style={styles.gramsInput}
+                  value={gramsText}
+                  onChangeText={setGramsText}
+                  keyboardType="decimal-pad"
+                  selectTextOnFocus
+                  accessibilityLabel="Gramos"
+                />
+                <Text style={styles.grams}>gramos</Text>
+              </View>
+              <PressScale onPress={() => step(10)} accessibilityLabel="10 gramos más" hitSlop={8} style={styles.stepBtn}>
+                <Text style={styles.stepText}>+</Text>
+              </PressScale>
             </View>
-            <PressScale
-              onPress={() => {
-                haptic.commit();
-                close(() => onDelete(meal));
-              }}
-              accessibilityRole="button"
-              style={styles.delete}
-            >
-              <Ionicons name="trash-outline" size={18} color={color.danger} />
-              <Text style={styles.deleteText}>Borrar</Text>
-            </PressScale>
+
+            <View style={styles.macroGrid}>
+              <Macro label="kcal" value={Math.round(preview.kcal)} strong />
+              <Macro label="proteína" value={preview.proteinG} />
+              <Macro label="carbos" value={preview.carbsG} />
+              <Macro label="grasa" value={preview.fatG} />
+            </View>
+
+            <Segmented label="Momento del día" options={SLOTS} value={slot} onChange={setSlot} columns={2} />
+
+            {changed ? (
+              <PressScale
+                onPress={() => {
+                  haptic.success();
+                  close(() => onSave({ ...rescaleMeal(meal, grams), meal: slot }));
+                }}
+                accessibilityRole="button"
+                style={styles.primary}
+              >
+                <Text style={styles.primaryText}>GUARDAR CAMBIOS</Text>
+              </PressScale>
+            ) : null}
+
+            <View style={styles.actions}>
+              <PressScale
+                onPress={() => {
+                  haptic.success();
+                  close(() => onCopy({ ...preview, meal: slot }));
+                }}
+                accessibilityRole="button"
+                containerStyle={styles.grow}
+                style={styles.secondary}
+              >
+                <Ionicons name="copy-outline" size={18} color={color.text} />
+                <Text style={styles.secondaryText}>{meal.eatenOn === today ? 'Repetir' : 'Copiar a hoy'}</Text>
+              </PressScale>
+              <PressScale
+                onPress={() => {
+                  haptic.commit();
+                  close(() => onDelete(meal));
+                }}
+                accessibilityRole="button"
+                containerStyle={styles.grow}
+                style={styles.delete}
+              >
+                <Ionicons name="trash-outline" size={18} color={color.danger} />
+                <Text style={styles.deleteText}>Borrar</Text>
+              </PressScale>
+            </View>
           </>
         ) : null
       }
@@ -187,6 +276,35 @@ const styles = StyleSheet.create({
   macroValue: { color: color.text, fontSize: 17, fontWeight: '600' },
   macroStrong: { color: color.accent },
   macroLabel: { color: color.textMuted, fontSize: 11 },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xl },
+  stepBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: color.border,
+    backgroundColor: palette.n900,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: { color: color.text, fontSize: 24, fontWeight: '600' },
+  gramsBox: { alignItems: 'center', minWidth: 100 },
+  gramsInput: { color: color.text, fontSize: 32, fontWeight: '800', textAlign: 'center', padding: 0, minWidth: 100 },
+  primary: { backgroundColor: color.accent, alignItems: 'center', paddingVertical: 14, borderRadius: radius.chip },
+  primaryText: { color: color.onAccent, fontSize: 13, fontWeight: '600', letterSpacing: 2.4 },
+  actions: { flexDirection: 'row', gap: space.sm },
+  grow: { flex: 1 },
+  secondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingVertical: 14,
+    borderRadius: radius.chip,
+    borderWidth: 1,
+    borderColor: color.border,
+  },
+  secondaryText: { color: color.text, fontSize: 14, fontWeight: '600' },
   delete: {
     flexDirection: 'row',
     alignItems: 'center',
