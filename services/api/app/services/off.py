@@ -95,14 +95,19 @@ def parse(p: dict[str, Any]) -> OffProduct | None:
     code = str(p.get("code") or "").strip()
     if kcal is None or not name or not code:
         return None
-    macros = [
-        _number(nutriments, k) or 0.0
-        for k in ("proteins_100g", "carbohydrates_100g", "fat_100g")
-    ]
+    raw = [_number(nutriments, k) for k in ("proteins_100g", "carbohydrates_100g", "fat_100g")]
+    macros = [m or 0.0 for m in raw]
     # Open Food Facts lo llena cualquiera: un valor imposible es un error de captura.
     # (0 kcal sí existe: agua, refrescos sin azúcar.)
     if not 0 <= kcal <= 900 or any(m > 100 for m in macros):
         return None
+    # Otro error común: kJ cargados como kcal (450 "kcal" en un jamón de 103).
+    # Si están las tres macros y las kcal no cuadran ni de lejos, mandan las
+    # macros (4/4/9). El margen deja pasar la fibra y el alcohol.
+    if None not in raw:
+        atwater = 4 * macros[0] + 4 * macros[1] + 9 * macros[2]
+        if abs(kcal - atwater) > max(40, 0.3 * atwater):
+            kcal = round(atwater, 1)
     brand = _brand(p.get("brands"))
     full = f"{name} ({brand})" if brand else name
     serving = _number(p, "serving_quantity")

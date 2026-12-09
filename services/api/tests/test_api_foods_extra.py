@@ -211,3 +211,22 @@ def test_off_que_responde_404_es_producto_inexistente_no_caida(
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     assert off._fetch_json(off.BASE + "/api/v2/product/1")["status"] == 0
+
+
+def test_kcal_que_no_cuadran_con_las_macros_se_recalculan() -> None:
+    """Error común en Open Food Facts: kJ cargados como kcal (450 "kcal" de jamón)."""
+    jamon = {
+        "code": "7441000409067",
+        "product_name": "Jamón de pavo",
+        "nutriments": {
+            "energy-kcal_100g": 450,
+            "proteins_100g": 15,
+            "carbohydrates_100g": 4,
+            "fat_100g": 3,
+        },
+    }
+    assert off.parse(jamon).kcal == 103
+    # Si cuadran (o falta alguna macro para saberlo), se respeta lo que dice.
+    assert off.parse(GALLETA).kcal == 452
+    sin_grasa = {**jamon, "nutriments": {"energy-kcal_100g": 450, "proteins_100g": 15}}
+    assert off.parse(sin_grasa).kcal == 450
