@@ -76,6 +76,13 @@ PROTEIN_G_PER_KG: dict[Phase, float] = {
 
 FAT_SHARE = 0.25
 
+#: Un kilo de grasa son unas 7700 kcal: perder o ganar 1 kg por semana son
+#: 1100 kcal por día de diferencia.
+KCAL_PER_WEEKLY_KG = 1100
+
+#: Agua: 35 ml por kilo, redondeado a 50 ml (un buen punto de partida).
+WATER_ML_PER_KG = 35
+
 
 @dataclass(frozen=True)
 class Body:
@@ -120,7 +127,12 @@ def rest_tdee(body: Body) -> float:
 
 
 def daily_targets(
-    body: Body, phase: Phase, training_day: bool, overrides: Overrides | None = None
+    body: Body,
+    phase: Phase,
+    training_day: bool,
+    overrides: Overrides | None = None,
+    extra_kcal: float = 0,
+    weekly_rate_kg: float | None = None,
 ) -> Targets:
     """Las metas de un dia.
 
@@ -134,8 +146,12 @@ def daily_targets(
     if o.kcal is not None:
         kcal = o.kcal
     else:
-        extra = TRAINING_MET * body.weight_kg * TRAINING_HOURS if training_day else 0.0
-        kcal = round(rest_tdee(body) + extra + PHASE_KCAL[phase])
+        training = TRAINING_MET * body.weight_kg * TRAINING_HOURS if training_day else 0.0
+        # Un ritmo semanal fijado por el coach manda sobre el ajuste de la fase.
+        goal = (
+            PHASE_KCAL[phase] if weekly_rate_kg is None else weekly_rate_kg * KCAL_PER_WEEKLY_KG
+        )
+        kcal = round(rest_tdee(body) + training + extra_kcal + goal)
 
     protein = o.protein_g
     if protein is None:
@@ -146,3 +162,8 @@ def daily_targets(
         carbs = max(0, round((kcal - 4 * protein - 9 * fat) / 4))
 
     return Targets(kcal=kcal, protein_g=protein, carbs_g=carbs, fat_g=fat)
+
+
+def water_goal_ml(weight_kg: float) -> int:
+    """Meta de agua del día, en ml."""
+    return round(WATER_ML_PER_KG * weight_kg / 50) * 50
