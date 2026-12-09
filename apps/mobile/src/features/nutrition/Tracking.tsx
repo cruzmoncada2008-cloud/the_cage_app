@@ -16,8 +16,11 @@ import { Chip } from '@/components/Chip';
 import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
 import { haptic } from '@/lib/motion';
-import { fastElapsed, normalizeName } from '@/lib/nutrition';
+import { fastElapsed, normalizeName, stepsToWalkMinutes } from '@/lib/nutrition';
 import { color, palette, radius, space } from '@/theme/tokens';
+
+/** Los pasos de hoy: Health Connect no está (null), falta conectarlo ('off'), o los pasos. */
+export type StepsState = null | 'off' | number;
 
 /** Una actividad como se pinta: las pendientes todavía no traen kcal. */
 export type DayActivity = ActivityIn & { name?: string; kcal?: number };
@@ -91,12 +94,20 @@ export function ActivitiesCard({
   extraKcal,
   onAdd,
   onRemove,
+  steps = null,
+  onConnectHealth,
+  onAddSteps,
 }: {
   activities: DayActivity[];
   extraKcal: number;
   onAdd: () => void;
   onRemove: (a: DayActivity) => void;
+  /** Solo hoy. null = no se ofrece nada. */
+  steps?: StepsState;
+  onConnectHealth?: () => void;
+  onAddSteps?: (steps: number) => void;
 }) {
+  const walk = typeof steps === 'number' ? stepsToWalkMinutes(steps) : 0;
   return (
     <View style={styles.card}>
       <View style={styles.head}>
@@ -126,6 +137,29 @@ export function ActivitiesCard({
       <Pressable onPress={onAdd} accessibilityRole="button" hitSlop={8}>
         <Text style={styles.link}>+ Agregar actividad</Text>
       </Pressable>
+      {steps === 'off' ? (
+        <Pressable onPress={onConnectHealth} accessibilityRole="button" hitSlop={8}>
+          <Text style={styles.link}>Ver tus pasos de hoy (Health Connect)</Text>
+        </Pressable>
+      ) : null}
+      {typeof steps === 'number' ? (
+        <View style={styles.listRow}>
+          <Text style={styles.listName}>Pasos hoy: {steps.toLocaleString('es')}</Text>
+          {walk > 0 ? (
+            <Pressable
+              onPress={() => {
+                haptic.commit();
+                onAddSteps?.(steps);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Contar ${walk} minutos de caminata`}
+              hitSlop={8}
+            >
+              <Text style={styles.link}>Contar como {walk} min de caminata</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

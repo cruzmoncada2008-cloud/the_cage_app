@@ -20,9 +20,11 @@ import type { OffProductOut } from '@/api/types';
 import { Chip } from '@/components/Chip';
 import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
-import { type LocalFood, applyFoods, recentFoods, searchFoods } from '@/db/nutrition';
+import { type LocalFood, applyFoods, findFoodByCode, recentFoods, searchFoods } from '@/db/nutrition';
 import { EASE_OUT, haptic } from '@/lib/motion';
 import { type MealSlot, mealMacros, stepGrams } from '@/lib/nutrition';
+
+import { BarcodeScanner } from './BarcodeScanner';
 import { color, palette, radius, space } from '@/theme/tokens';
 
 const MEAL_LABEL: Record<MealSlot, string> = {
@@ -51,6 +53,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
   const [gramsText, setGramsText] = useState('');
   const [off, setOff] = useState<OffProductOut[]>([]);
   const [offMsg, setOffMsg] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
 
   const shakeX = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
@@ -65,6 +68,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
     setGramsText('');
     setOff([]);
     setOffMsg(null);
+    setScanning(false);
     void recentFoods().then(setRecents);
   }, [slot]);
 
@@ -123,6 +127,31 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
     }
   };
 
+  /**
+   * Un código escaneado: primero en la copia del catálogo (funciona sin
+   * señal si alguien del gym ya lo trajo); si no, se trae de Open Food Facts.
+   */
+  const onScanned = async (code: string) => {
+    setScanning(false);
+    // UPC-A (12 dígitos) y su forma EAN-13 (con un 0 delante) son el mismo producto.
+    const local =
+      (await findFoodByCode(code)) ?? (code.length === 12 ? await findFoodByCode(`0${code}`) : null);
+    if (local) return pick(local);
+    setOffMsg('Buscando el producto…');
+    try {
+      const food = await importOff(code);
+      await applyFoods([food]);
+      setOffMsg(null);
+      pick(food);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
+        setOffMsg(`Open Food Facts no tiene el código ${code}. Búscalo por nombre o pídeselo a tu coach.`);
+      } else {
+        offError(e);
+      }
+    }
+  };
+
   const grams = Number(gramsText.replace(',', '.'));
   const valid = grams > 0 && grams <= 5000;
   const preview = picked && valid ? mealMacros(picked, grams) : null;
@@ -161,15 +190,33 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
 
                 {picked === null ? (
                   <>
-                    <TextInput
-                      style={styles.input}
-                      value={query}
-                      onChangeText={setQuery}
-                      placeholder="Buscar: arroz, pollo, frijoles…"
-                      placeholderTextColor={color.textFaint}
-                      accessibilityLabel="Buscar alimento"
-                      autoCorrect={false}
-                    />
+                    {scanning ? (
+                      <BarcodeScanner onCode={(c) => void onScanned(c)} onCancel={() => setScanning(false)} />
+                    ) : (
+                      <View style={styles.searchRow}>
+                        <TextInput
+                          style={[styles.input, styles.grow]}
+                          value={query}
+                          onChangeText={setQuery}
+                          placeholder="Buscar: arroz, pollo, frijoles…"
+                          placeholderTextColor={color.textFaint}
+                          accessibilityLabel="Buscar alimento"
+                          autoCorrect={false}
+                        />
+                        <PressScale
+                          onPress={() => {
+                            haptic.step();
+                            setOffMsg(null);
+                            setScanning(true);
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel="Escanear código de barras"
+                          style={styles.scanBtn}
+                        >
+                          <Ionicons name="barcode-outline" size={22} color={color.text} />
+                        </PressScale>
+                      </View>
+                    )}
                     {query.trim() === '' && recents.length > 0 ? (
                       <>
                         <Text style={styles.label}>Recientes</Text>
@@ -334,6 +381,16 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   row: { flexDirection: 'row', gap: space.sm },
   grow: { flex: 1 },
+  searchRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  scanBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: radius.chip,
+    borderWidth: 1,
+    borderColor: color.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   input: {
     borderWidth: 1,
     borderColor: color.border,

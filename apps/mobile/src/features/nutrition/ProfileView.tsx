@@ -11,8 +11,8 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { type ReactNode, useCallback, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ApiError } from '@/api/client';
@@ -25,6 +25,7 @@ import { EASE_OUT, haptic } from '@/lib/motion';
 import { ageOn, bmi, bmiLabel, datePartsToIso, isoToDateParts, localDay } from '@/lib/nutrition';
 import { useRemote } from '@/lib/remote';
 import { useSync } from '@/stores/sync';
+import { connectHealth, healthAvailable, latestHealthWeight } from '@/sync/health';
 import { enqueueWeight } from '@/sync/queue';
 import { color, palette, radius, space, type } from '@/theme/tokens';
 
@@ -112,6 +113,10 @@ function ProfileList({
   const [date, setDate] = useState(isoToDateParts(initialBody.birthdate));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [health, setHealth] = useState(false);
+  useEffect(() => {
+    void healthAvailable().then(setHealth);
+  }, []);
 
   const open = (what: Edit) => {
     haptic.step();
@@ -144,6 +149,26 @@ function ProfileList({
     await enqueueWeight(athleteId, { clientId: newClientId(), measuredOn: today, kg: draft });
     haptic.success();
     close(() => setWeight({ measuredOn: today, kg: draft }));
+    void sync();
+    onChanged?.();
+  };
+
+  /** El último peso de Health Connect (báscula, Samsung Health…), con su fecha. */
+  const importWeight = async (close: CloseSheet) => {
+    setMessage(null);
+    if (!(await connectHealth())) {
+      haptic.error();
+      return setMessage('Health Connect no dio permiso para leer el peso.');
+    }
+    const found = await latestHealthWeight();
+    if (found === null) {
+      haptic.error();
+      return setMessage('Health Connect no tiene pesos de los últimos 30 días.');
+    }
+    const measuredOn = localDay(found.day);
+    await enqueueWeight(athleteId, { clientId: newClientId(), measuredOn, kg: found.kg });
+    haptic.success();
+    close(() => setWeight({ measuredOn, kg: found.kg }));
     void sync();
     onChanged?.();
   };
@@ -229,6 +254,11 @@ function ProfileList({
                 <Text style={styles.sheetTitle}>Peso de hoy</Text>
                 <RulerPicker min={30} max={250} step={0.5} initial={draft} unit="kg" majorEvery={10} onChange={setDraft} />
                 <SaveButton busy={busy} onPress={() => void saveWeight(close)} />
+                {health ? (
+                  <Pressable onPress={() => void importWeight(close)} accessibilityRole="button" hitSlop={8}>
+                    <Text style={[styles.healthLink, styles.center]}>Traer el último de Health Connect</Text>
+                  </Pressable>
+                ) : null}
               </>
             ) : null}
 
@@ -455,6 +485,7 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
   optionActive: { color: color.accent, fontWeight: '600' },
   sheetTitle: { ...type.title, color: color.text, textAlign: 'center' },
+  healthLink: { ...type.meta, color: color.accent, paddingVertical: space.sm },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   dateSep: { color: color.textFaint, fontSize: 20 },
   dateInput: {

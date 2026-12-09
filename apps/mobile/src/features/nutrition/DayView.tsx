@@ -25,7 +25,7 @@ import type { ActivityCatalogOut, FastingIO, NutritionDayOut, WaterOut } from '@
 import { ApiError } from '@/api/client';
 import { nutritionDays } from '@/api/endpoints';
 import { PressScale } from '@/components/PressScale';
-import { newClientId } from '@/db';
+import { newClientId, readSetting, writeSetting } from '@/db';
 import { type LocalFood, listLocalMeals, removeLocalMeal, saveLocalMeal } from '@/db/nutrition';
 import { CARD_IN } from '@/lib/motion';
 import {
@@ -37,6 +37,7 @@ import {
   localDay,
   mergeEntries,
   pendingTracking,
+  stepsToWalkMinutes,
   mealMacros,
   shiftDay,
   sumMacros,
@@ -52,6 +53,7 @@ import {
   refreshFoods,
   saveCurrentFast,
 } from '@/sync/nutrition';
+import { connectHealth, healthAvailable, healthConnected, stepsToday } from '@/sync/health';
 import { enqueueMeal, enqueueMealDelete, enqueueNutri, unsentRows } from '@/sync/queue';
 import { color, palette, radius, space, type } from '@/theme/tokens';
 
@@ -65,6 +67,7 @@ import {
   AddActivitySheet,
   type DayActivity,
   FastingCard,
+  type StepsState,
   MicrosCard,
   WaterCard,
 } from './Tracking';
@@ -93,6 +96,14 @@ export function DayView({ athleteId }: { athleteId: string }) {
   const [addingActivity, setAddingActivity] = useState(false);
   const [fast, setFast] = useState<FastingIO | null>(null);
   const [showTrend, setShowTrend] = useState(false);
+  const [steps, setSteps] = useState<StepsState>(null);
+
+  /** Los pasos de hoy, sin pedir permiso: eso solo al tocar "Ver tus pasos". */
+  const loadSteps = useCallback(async () => {
+    if (!(await healthAvailable())) return setSteps(null);
+    if (!(await healthConnected())) return setSteps('off');
+    setSteps(await stepsToday());
+  }, []);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
 
   const loadLocal = useCallback(async () => {
@@ -151,6 +162,11 @@ export function DayView({ athleteId }: { athleteId: string }) {
     void refresh(shiftDay(now, -6), now);
   }, [refresh]);
   useFocusEffect(refreshWeek);
+  useFocusEffect(
+    useCallback(() => {
+      void loadSteps();
+    }, [loadSteps]),
+  );
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refreshWeek();
@@ -230,6 +246,23 @@ export function DayView({ athleteId }: { athleteId: string }) {
   const addActivity = (a: ActivityCatalogOut, minutes: number) => {
     const clientId = newClientId();
     void track('activity', 'POST', clientId, { clientId, day, activity: a.code, minutes }, { name: a.name });
+  };
+
+  /**
+   * Los pasos como una caminata. Un solo `clientId` por día: si se toca otra
+   * vez más tarde, la caminata se actualiza con los pasos nuevos, no se duplica.
+   */
+  const addSteps = async (count: number) => {
+    const key = `steps_client_${day}`;
+    const clientId = (await readSetting(key)) ?? newClientId();
+    await writeSetting(key, clientId);
+    await track(
+      'activity',
+      'POST',
+      clientId,
+      { clientId, day, activity: 'caminar', minutes: stepsToWalkMinutes(count) },
+      { name: 'Caminar (pasos)' },
+    );
   };
 
   const startFast = async (goalHours: number) => {
@@ -356,6 +389,9 @@ export function DayView({ athleteId }: { athleteId: string }) {
         extraKcal={dayInfo?.activityKcal ?? 0}
         onAdd={() => setAddingActivity(true)}
         onRemove={(a) => void track('activity', 'DELETE', a.clientId)}
+        steps={day === today ? steps : null}
+        onConnectHealth={() => void connectHealth().then(loadSteps)}
+        onAddSteps={(n) => void addSteps(n)}
       />
       <WaterCard
         entries={water}

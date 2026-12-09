@@ -11,6 +11,7 @@ import {
   pendingTracking,
   recipePer100,
   datePartsToIso,
+  isValidBarcode,
   isoToDateParts,
   localDay,
   mealMacros,
@@ -22,6 +23,7 @@ import {
   ringRotations,
   rulerIndex,
   rulerValue,
+  stepsToWalkMinutes,
   portionsToText,
   shiftDay,
   stepGrams,
@@ -355,5 +357,27 @@ describe('exportar', () => {
       '2026-12-08,entreno,1800.5,120,200,60,1800.5,120,2000,300,20,1500',
       '2026-12-09,descanso,1800.5,120,200,60,,,0,0,20,1500',
     ]);
+  });
+});
+
+describe('código de barras', () => {
+  it('acepta EAN-13, EAN-8 y UPC-A con su dígito de control', () => {
+    expect(isValidBarcode('7501055300846')).toBe(true);
+    expect(isValidBarcode('00762220')).toBe(false);
+    expect(isValidBarcode('96385074')).toBe(true);
+    expect(isValidBarcode('036000291452')).toBe(true);
+  });
+  it('rechaza una lectura con un dígito mal o que no es un código', () => {
+    expect(isValidBarcode('7501055300847')).toBe(false);
+    expect(isValidBarcode('12345')).toBe(false);
+    expect(isValidBarcode('ABC1234567890')).toBe(false);
+  });
+});
+
+describe('pasos', () => {
+  it('unos 100 pasos por minuto caminando; menos de medio minuto no cuenta', () => {
+    expect(stepsToWalkMinutes(4230)).toBe(42);
+    expect(stepsToWalkMinutes(40)).toBe(0);
+    expect(stepsToWalkMinutes(90000)).toBe(600);
   });
 });

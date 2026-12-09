@@ -70,12 +70,13 @@ export async function applyFoods(foods: FoodOut[]): Promise<void> {
         continue;
       }
       await db.runAsync(
-        `INSERT INTO foods (id, name, name_norm, source, kcal, protein_g, carbs_g, fat_g, portions, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO foods (id, name, name_norm, source, kcal, protein_g, carbs_g, fat_g, portions, updated_at, source_code)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name, name_norm = excluded.name_norm, source = excluded.source,
            kcal = excluded.kcal, protein_g = excluded.protein_g, carbs_g = excluded.carbs_g,
-           fat_g = excluded.fat_g, portions = excluded.portions, updated_at = excluded.updated_at`,
+           fat_g = excluded.fat_g, portions = excluded.portions, updated_at = excluded.updated_at,
+           source_code = excluded.source_code`,
         f.id,
         f.name,
         f.nameNorm,
@@ -86,9 +87,21 @@ export async function applyFoods(foods: FoodOut[]): Promise<void> {
         f.fatG,
         JSON.stringify(f.portions),
         f.updatedAt,
+        f.sourceCode ?? null,
       );
     }
   });
+}
+
+/** Un producto escaneado que ya está en la copia del catálogo, o null. */
+export async function findFoodByCode(code: string): Promise<LocalFood | null> {
+  const db = await openDb();
+  const row = await db.getFirstAsync<FoodRow>(
+    `SELECT id, name, source, kcal, protein_g, carbs_g, fat_g, portions
+     FROM foods WHERE source = 'off' AND source_code = ?`,
+    code,
+  );
+  return row ? toFood(row) : null;
 }
 
 /** Lo que empieza por el término va primero; después lo que lo contiene. */

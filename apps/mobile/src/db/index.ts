@@ -229,6 +229,20 @@ async function migrate(database: SQLite.SQLiteDatabase): Promise<void> {
       PRAGMA user_version = 6;
     `);
   }
+
+  if (current < 7) {
+    // El código de cada alimento (INCAP o de barras), para encontrar sin señal
+    // un producto escaneado que alguien del gym ya trajo de Open Food Facts.
+    // Se borra la marca de la última sincronización para bajar el catálogo
+    // completo una vez: las filas que ya estaban no traen el código.
+    await database.execAsync(`
+      ALTER TABLE foods ADD COLUMN source_code TEXT;
+      CREATE INDEX IF NOT EXISTS ix_foods_source_code ON foods (source_code);
+      DELETE FROM settings WHERE key = 'foods_since';
+
+      PRAGMA user_version = 7;
+    `);
+  }
 }
 
 /* ── Cache de la sesion del servidor ──────────────────────────────────────── */

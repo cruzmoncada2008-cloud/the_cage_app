@@ -2,7 +2,7 @@
   "expo": {
     "name": "The Cage",
     "slug": "the-cage",
-    "version": "0.4.1",
+    "version": "0.5.0",
     "orientation": "portrait",
     "scheme": "thecage",
     "userInterfaceStyle": "automatic",
@@ -16,13 +16,40 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0a0a0a"
-      }
+      },
+      "permissions": [
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_STEPS"
+      ]
     },
     "plugins": [
       "expo-router",
       "expo-sqlite",
       "expo-secure-store",
-      ["expo-notifications", { "sounds": ["./assets/sounds/descanso.wav"] }]
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/descanso.wav"
+          ]
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The Cage usa la cámara para leer el código de barras de un alimento.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

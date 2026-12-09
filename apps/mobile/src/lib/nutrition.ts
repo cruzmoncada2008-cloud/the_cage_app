@@ -407,3 +407,22 @@ export function daysToCsv(days: CsvDay[]): string {
   );
   return [head, ...rows].join('\n');
 }
+
+/**
+ * Un código de barras de producto (EAN-8, UPC-A, EAN-13 o GTIN-14) con su
+ * dígito de control correcto. La cámara a veces lee un dígito mal: así no se
+ * busca un producto equivocado.
+ */
+export function isValidBarcode(code: string): boolean {
+  if (!/^\d+$/.test(code) || ![8, 12, 13, 14].includes(code.length)) return false;
+  const digits = code.split('').map(Number);
+  const check = digits.pop() as number;
+  // Desde la derecha (sin el de control), los pesos alternan 3, 1, 3, 1…
+  const sum = digits.reverse().reduce((s, d, i) => s + d * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+
+/** Minutos de caminata para unos pasos: ~100 pasos por minuto a paso normal. */
+export function stepsToWalkMinutes(steps: number): number {
+  return Math.min(600, Math.round(steps / 100));
+}

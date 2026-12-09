@@ -630,6 +630,8 @@ export interface FoodOut extends FoodIn {
   id: string;
   nameNorm: string;
   source: 'incap' | 'custom' | 'off';
+  /** El código INCAP o el de barras (Open Food Facts); null en los propios. */
+  sourceCode: string | null;
   updatedAt: string;
   /** Solo en una sincronización con `since`: hay que quitarlo de la copia. */
   deleted: boolean;
