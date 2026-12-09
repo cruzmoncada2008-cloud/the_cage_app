@@ -197,7 +197,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                 <Text style={styles.subject}>
                   {picked
                     ? `Por 100 g: ${picked.kcal} kcal · ${picked.proteinG} g proteína`
-                    : `a ${slot ? MEAL_LABEL[slot] : ''}`}
+                    : `para ${slot ? MEAL_LABEL[slot] : ''}`}
                 </Text>
 
                 {picked === null ? (
