@@ -977,6 +977,8 @@ class FoodOut(FoodIn):
     #: Para que el movil busque sin tildes con la misma regla que el servidor.
     name_norm: str
     source: str
+    #: El código INCAP o el código de barras (Open Food Facts). None en los propios.
+    source_code: str | None = None
     updated_at: datetime
     #: Por 100 g. None = sin dato.
     fiber_g: float | None = None

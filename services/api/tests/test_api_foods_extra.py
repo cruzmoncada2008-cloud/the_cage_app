@@ -76,6 +76,8 @@ async def test_importar_un_producto_lo_agrega_al_catalogo(
     assert r.status_code == 200, r.text
     food = r.json()
     assert food["source"] == "off"
+    # El código viaja al móvil: así encuentra el producto escaneado sin señal.
+    assert food["sourceCode"] == GALLETA["code"]
     assert food["name"] == "Galletas de avena (Pozuelo)"
     assert food["kcal"] == 452
     assert food["portions"] == [{"label": "1 porción", "grams": 30}]
