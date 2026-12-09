@@ -227,7 +227,7 @@ async def import_off(code: str, session: SessionDep, _user: ActiveUser) -> FoodO
     food.protein_g = p.protein_g
     food.carbs_g = p.carbs_g
     food.fat_g = p.fat_g
-    food.portions = [{"label": "1 porción", "grams": p.serving_g}] if p.serving_g else []
+    food.portions = [{"label": label, "grams": grams} for label, grams in p.portions]
     food.deleted_at = None
     food.updated_at = now
     if existing is None:

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -24,7 +25,10 @@ BASE = "https://world.openfoodfacts.org"
 #: en BASE, que tiene un límite mucho más alto.
 SEARCH = "https://search.openfoodfacts.org"
 USER_AGENT = "TheCage/1.0 (nutricion de un gimnasio)"
-FIELDS = "code,product_name,brands,nutriments,serving_quantity"
+FIELDS = (
+    "code,product_name,product_name_es,brands,nutriments,serving_size,serving_quantity,"
+    "product_quantity,product_quantity_unit"
+)
 TIMEOUT_S = 8
 
 
@@ -44,8 +48,8 @@ class OffProduct:
     protein_g: float
     carbs_g: float
     fat_g: float
-    #: Gramos de una porción, si el producto la trae.
-    serving_g: float | None
+    #: Porciones con su unidad de verdad (ver `portions_for`): (etiqueta, gramos).
+    portions: tuple[tuple[str, float], ...] = ()
 
 
 def _fetch_json(url: str) -> dict[str, Any]:
@@ -91,7 +95,7 @@ def parse(p: dict[str, Any]) -> OffProduct | None:
     """Un producto de OFF, o None si le faltan las kcal o el nombre (no sirve para apuntar)."""
     nutriments = p.get("nutriments") or {}
     kcal = _number(nutriments, "energy-kcal_100g")
-    name = (p.get("product_name") or "").strip()
+    name = _tidy((p.get("product_name_es") or p.get("product_name") or "").strip())
     code = str(p.get("code") or "").strip()
     if kcal is None or not name or not code:
         return None
@@ -110,7 +114,6 @@ def parse(p: dict[str, Any]) -> OffProduct | None:
             kcal = round(atwater, 1)
     brand = _brand(p.get("brands"))
     full = f"{name} ({brand})" if brand else name
-    serving = _number(p, "serving_quantity")
     return OffProduct(
         code=code,
         name=full[:120],
@@ -118,8 +121,104 @@ def parse(p: dict[str, Any]) -> OffProduct | None:
         protein_g=_number(nutriments, "proteins_100g") or 0.0,
         carbs_g=_number(nutriments, "carbohydrates_100g") or 0.0,
         fat_g=_number(nutriments, "fat_100g") or 0.0,
-        serving_g=serving if serving and serving > 0 else None,
+        portions=tuple(portions_for(p, name)),
     )
+
+
+def _tidy(name: str) -> str:
+    """ "GALLETAS MARIA" -> "Galletas maria": los nombres en mayúsculas gritan."""
+    return name[:1] + name[1:].lower() if name.isupper() else name
+
+
+#: Unidades de la etiqueta (inglés o español) -> (singular, plural) en español.
+UNITS: dict[str, tuple[str, str]] = {}
+for _words, _es in (
+    ("slice slices rebanada rebanadas tajada tajadas", ("rebanada", "rebanadas")),
+    (
+        "cookie cookies galleta galletas galletita galletitas biscuit biscuits",
+        ("galleta", "galletas"),
+    ),
+    ("cup cups taza tazas", ("taza", "tazas")),
+    ("tbsp tablespoon tablespoons cucharada cucharadas cda cdas", ("cucharada", "cucharadas")),
+    ("tsp teaspoon teaspoons cucharadita cucharaditas cdta", ("cucharadita", "cucharaditas")),
+    ("bar bars barra barras", ("barra", "barras")),
+    ("piece pieces pieza piezas unidad unidades unit units u uds pza", ("unidad", "unidades")),
+    ("bottle botella", ("botella", "botellas")),
+    ("can lata", ("lata", "latas")),
+    ("glass vaso", ("vaso", "vasos")),
+    ("scoop scoops medida medidas", ("medida", "medidas")),
+    ("tortilla tortillas", ("tortilla", "tortillas")),
+    ("sausage sausages salchicha salchichas", ("salchicha", "salchichas")),
+    ("egg eggs huevo huevos", ("huevo", "huevos")),
+    ("sobre sobres sachet", ("sobre", "sobres")),
+):
+    for _w in _words.split():
+        UNITS[_w] = _es
+
+_SERVING = re.compile(
+    r"^\s*(\d+(?:[.,]\d+)?)\s+([^\d()]+?)\s*\(?\s*(\d+(?:[.,]\d+)?)\s*(?:g|gr|ml)\b",
+    re.IGNORECASE,
+)
+
+#: Si la etiqueta no dice la unidad, el nombre la delata. ponytail: palabras
+#: clave en español e inglés; ampliar la lista si aparecen productos nuevos.
+_BY_NAME: tuple[tuple[re.Pattern[str], str, float], ...] = (
+    (
+        re.compile(
+            r"jam[oó]n|\bham\b|mortadela|salami|pepperoni|pastrami|pechuga de pavo", re.I
+        ),
+        "rebanada",
+        20.0,
+    ),
+    (
+        re.compile(r"queso.*(rebanad|americano|sandwich|slice)|cheese slice", re.I),
+        "rebanada",
+        20.0,
+    ),
+    (re.compile(r"pan .*(molde|sandwich|sándwich)|sliced bread", re.I), "rebanada", 25.0),
+    (re.compile(r"tocino|bacon", re.I), "tira", 10.0),
+    (re.compile(r"salchich|hot ?dog|wiener|frankfurt", re.I), "salchicha", 45.0),
+)
+
+
+def _num(text: str) -> float:
+    return float(text.replace(",", "."))
+
+
+def portions_for(p: dict[str, Any], name: str) -> list[tuple[str, float]]:
+    """Las porciones de un producto, con su unidad de verdad cuando se puede:
+    1. la que dice la etiqueta ("2 slices (28 g)" -> 1 rebanada de 14 g);
+    2. si no, la que delata el nombre (un jamón va por rebanada);
+    3. el paquete o envase entero, si se sabe cuánto trae;
+    4. "1 porción" de la etiqueta solo si no hay nada mejor."""
+    out: list[tuple[str, float]] = []
+    serving = str(p.get("serving_size") or "")
+    m = _SERVING.match(serving)
+    unit = UNITS.get(m.group(2).strip().lower()) if m else None
+    if m and unit:
+        count, grams = _num(m.group(1)), _num(m.group(3))
+        if count > 0 and grams > 0:
+            out.append((f"1 {unit[0]}", round(grams / count, 1)))
+            if count > 1 and count == int(count):
+                out.append((f"{int(count)} {unit[1]}", round(grams, 1)))
+    if not out:
+        for pattern, label, grams in _BY_NAME:
+            if pattern.search(name):
+                out.append((f"1 {label}", grams))
+                break
+    qty, qty_unit = p.get("product_quantity"), str(p.get("product_quantity_unit") or "g")
+    try:
+        qty_f = float(qty) if qty is not None else 0.0
+    except (TypeError, ValueError):
+        qty_f = 0.0
+    if 10 <= qty_f <= 3000 and qty_unit in ("g", "ml"):
+        kind = "envase" if qty_unit == "ml" else "paquete"
+        out.append((f"1 {kind} ({qty_f:g} {qty_unit})", round(qty_f, 1)))
+    if not out:
+        serving_g = _number(p, "serving_quantity")
+        if serving_g and 0 < serving_g <= 2000:
+            out.append(("1 porción", serving_g))
+    return out[:4]
 
 
 async def search(query: str) -> list[OffProduct]:

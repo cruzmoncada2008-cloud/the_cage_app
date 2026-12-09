@@ -33,6 +33,8 @@ from app.models import Food, FoodSource
 from app.models.nutrition import MICROS, normalize_name
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "foods_ca.csv"
+#: Productos empacados de Open Food Facts (lo arma `scripts/build_foods_off.py`).
+DATA_OFF = Path(__file__).resolve().parents[1] / "data" / "foods_off_ca.csv"
 
 
 @dataclass(frozen=True)
@@ -75,40 +77,72 @@ def load_csv(path: Path = DATA) -> list[FoodSeed]:
         ]
 
 
-async def seed_session(session: AsyncSession) -> tuple[int, int]:
-    """Siembra en una sesion ya abierta. Devuelve (creados, actualizados)."""
-    existing = {
-        f.source_code: f
-        for f in (
-            await session.execute(select(Food).where(Food.source == FoodSource.INCAP.value))
-        ).scalars()
-    }
+#: La porcion generica de las primeras versiones de la semilla: ya no se usa.
+GENERIC_PORTION = "1 porción"
 
+
+def merge_portions(
+    seed: tuple[tuple[str, float], ...], current: list[dict[str, object]]
+) -> list[dict[str, object]]:
+    """Las porciones de la semilla primero, despues las que un coach agrego a
+    mano (las que la semilla no trae), sin la generica de antes."""
+    out: list[dict[str, object]] = [{"label": label, "grams": grams} for label, grams in seed]
+    labels = {label for label, _ in seed}
+    for p in current:
+        if p.get("label") not in labels and p.get("label") != GENERIC_PORTION:
+            out.append(p)
+    return out
+
+
+def _snapshot(row: Food) -> tuple[object, ...]:
+    return (
+        row.name,
+        row.kcal,
+        row.protein_g,
+        row.carbs_g,
+        row.fat_g,
+        row.portions,
+        *(getattr(row, k) for k in MICROS),
+    )
+
+
+async def seed_session(session: AsyncSession) -> tuple[int, int]:
+    """Siembra en una sesion ya abierta: los del INCAP y los empacados de Open
+    Food Facts. Devuelve (creados, actualizados)."""
     created = updated = 0
     now = datetime.now(UTC)
-    for item in load_csv():
-        row = existing.get(item.source_code)
-        if row is None:
-            row = Food(source=FoodSource.INCAP.value, source_code=item.source_code)
-            row.created_at = now
-            session.add(row)
-            created += 1
-        else:
-            updated += 1
-        row.name = item.name
-        row.name_norm = normalize_name(item.name)
-        row.kcal = item.kcal
-        row.protein_g = item.protein_g
-        row.carbs_g = item.carbs_g
-        row.fat_g = item.fat_g
-        for key, value in item.micros.items():
-            setattr(row, key, value)
-        # Las porciones que un coach agrego a mano se conservan: la semilla
-        # solo pone las suyas si la fila no tiene ninguna.
-        if not row.portions:
-            row.portions = [{"label": label, "grams": grams} for label, grams in item.portions]
-        # Que el movil vea el cambio en su siguiente sincronizacion.
-        row.updated_at = now
+    for path, source in ((DATA, FoodSource.INCAP), (DATA_OFF, FoodSource.OFF)):
+        existing = {
+            f.source_code: f
+            for f in (
+                await session.execute(select(Food).where(Food.source == source.value))
+            ).scalars()
+        }
+        for item in load_csv(path):
+            row = existing.get(item.source_code)
+            before = None
+            if row is None:
+                row = Food(source=source.value, source_code=item.source_code)
+                row.created_at = now
+                session.add(row)
+                created += 1
+            else:
+                before = _snapshot(row)
+            row.name = item.name
+            row.name_norm = normalize_name(item.name)
+            row.kcal = item.kcal
+            row.protein_g = item.protein_g
+            row.carbs_g = item.carbs_g
+            row.fat_g = item.fat_g
+            for key, value in item.micros.items():
+                setattr(row, key, value)
+            row.portions = merge_portions(item.portions, row.portions or [])
+            row.deleted_at = None
+            # Solo si cambio algo: si no, el movil volveria a bajar el catalogo entero.
+            if before != _snapshot(row):
+                row.updated_at = now
+                if before is not None:
+                    updated += 1
 
     await session.flush()
     return created, updated

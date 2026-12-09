@@ -104,7 +104,11 @@ export async function findFoodByCode(code: string): Promise<LocalFood | null> {
   return row ? toFood(row) : null;
 }
 
-/** Lo que empieza por el término va primero; después lo que lo contiene. */
+/**
+ * Lo que empieza por el término va primero; después lo que lo contiene. A
+ * igualdad, los genéricos (INCAP, del gym) antes que los de marca: buscar
+ * "leche" no debe enterrar la leche entera bajo cien marcas.
+ */
 export async function searchFoods(query: string, limit = 30): Promise<LocalFood[]> {
   const term = normalizeName(query);
   const db = await openDb();
@@ -112,7 +116,7 @@ export async function searchFoods(query: string, limit = 30): Promise<LocalFood[
     `SELECT id, name, source, kcal, protein_g, carbs_g, fat_g, portions
      FROM foods
      WHERE name_norm LIKE ?
-     ORDER BY (name_norm LIKE ?) DESC, name_norm
+     ORDER BY (name_norm LIKE ?) DESC, (source = 'off'), name_norm
      LIMIT ?`,
     `%${term}%`,
     `${term}%`,

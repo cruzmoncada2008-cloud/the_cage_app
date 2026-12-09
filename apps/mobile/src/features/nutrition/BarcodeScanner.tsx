@@ -68,6 +68,7 @@ export function BarcodeScanner({
         <View style={styles.frame} pointerEvents="none" />
       </View>
       <Text style={styles.help}>Apunta al código de barras del empaque.</Text>
+      <Text style={styles.credit}>Productos de Open Food Facts (ODbL)</Text>
       {cancel}
     </View>
   );
@@ -92,6 +93,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
   },
   help: { color: color.textMuted, fontSize: 13, textAlign: 'center' },
+  credit: { color: color.textFaint, fontSize: 11, textAlign: 'center' },
   link: { color: color.accent, fontSize: 14 },
   cancel: { paddingVertical: space.xs },
 });

@@ -9,6 +9,7 @@ import {
   fastElapsed,
   mergeEntries,
   pendingTracking,
+  portionCount,
   recipePer100,
   datePartsToIso,
   isStoreCode,
@@ -392,5 +393,21 @@ describe('código de la tienda', () => {
   it('un producto de marca no', () => {
     expect(isStoreCode('7445072001167')).toBe(false);
     expect(isStoreCode('021000658831')).toBe(false);
+  });
+});
+
+describe('contar por porción', () => {
+  it('cuántas rebanadas son, en plural de verdad', () => {
+    expect(portionCount('1 rebanada', 20, 60)).toBe('3 rebanadas');
+    expect(portionCount('1 rebanada', 20, 20)).toBe('1 rebanada');
+    expect(portionCount('1 camarón grande', 8, 16)).toBe('2 camarones grandes');
+    expect(portionCount('1 unidad', 30, 45)).toBe('1.5 unidades');
+    expect(portionCount('1 paquete (250 g)', 250, 500)).toBe('2 paquetes (250 g)');
+    expect(portionCount('1 bistec de hígado', 81, 162)).toBe('2 bistecs de hígado');
+    expect(portionCount('1 taza desmenuzada', 140, 280)).toBe('2 tazas desmenuzadas');
+  });
+  it('si no es una cantidad redonda de porciones, null (se muestra en gramos)', () => {
+    expect(portionCount('1 rebanada', 20, 33)).toBeNull();
+    expect(portionCount('1/2 pechuga', 86, 172)).toBe('2 × 1/2 pechuga');
   });
 });

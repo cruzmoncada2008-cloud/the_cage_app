@@ -436,3 +436,30 @@ export function isStoreCode(code: string): boolean {
   if (code.length === 13) return /^(2|02)/.test(code);
   return code.startsWith('2');
 }
+
+/** Plural de una palabra en español: taza→tazas, unidad→unidades, camarón→camarones. */
+function pluralWord(w: string): string {
+  if (/ón$/.test(w)) return `${w.slice(0, -2)}ones`;
+  if (/[aeiouáéó]$/i.test(w)) return `${w}s`;
+  if (/z$/.test(w)) return `${w.slice(0, -1)}ces`;
+  if (/c$/.test(w)) return `${w}s`; // bistec → bistecs
+  return `${w}es`;
+}
+
+/**
+ * Cuántas porciones son unos gramos, como se dice: "3 rebanadas". Se pluraliza
+ * lo que va antes de "de" o de un paréntesis ("2 bistecs de hígado", "2
+ * paquetes (250 g)"). null si no es una cantidad redonda (de media en media).
+ */
+export function portionCount(label: string, portionGrams: number, grams: number): string | null {
+  if (portionGrams <= 0) return null;
+  const n = Math.round((grams / portionGrams) * 2) / 2;
+  if (n <= 0 || Math.abs(n * portionGrams - grams) > 0.5) return null;
+  if (n === 1) return label;
+  if (!label.startsWith('1 ')) return `${n} × ${label}`;
+  const rest = label.slice(2);
+  const cut = rest.search(/ de | \(/);
+  const head = cut === -1 ? rest : rest.slice(0, cut);
+  const tail = cut === -1 ? '' : rest.slice(cut);
+  return `${n} ${head.split(' ').map(pluralWord).join(' ')}${tail}`;
+}

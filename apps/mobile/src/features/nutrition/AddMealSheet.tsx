@@ -16,13 +16,13 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ApiError } from '@/api/client';
 import { importOff, searchOff } from '@/api/endpoints';
-import type { OffProductOut } from '@/api/types';
+import type { OffProductOut, PortionIO } from '@/api/types';
 import { Chip } from '@/components/Chip';
 import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
 import { type LocalFood, applyFoods, findFoodByCode, recentFoods, searchFoods } from '@/db/nutrition';
 import { EASE_OUT, haptic } from '@/lib/motion';
-import { type MealSlot, isStoreCode, mealMacros, stepGrams } from '@/lib/nutrition';
+import { type MealSlot, isStoreCode, mealMacros, portionCount, stepGrams } from '@/lib/nutrition';
 
 import { BarcodeScanner } from './BarcodeScanner';
 import { color, palette, radius, space } from '@/theme/tokens';
@@ -54,6 +54,8 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
   const [off, setOff] = useState<OffProductOut[]>([]);
   const [offMsg, setOffMsg] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  /** La porción con la que se cuenta (− / + de una en una); null = en gramos. */
+  const [unit, setUnit] = useState<PortionIO | null>(null);
 
   const shakeX = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
@@ -89,6 +91,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
   const pick = (f: LocalFood) => {
     haptic.step();
     setPicked(f);
+    setUnit(f.portions[0] ?? null);
     setGramsText(f.portions[0] ? String(f.portions[0].grams) : '100');
   };
 
@@ -162,10 +165,18 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
   const valid = grams > 0 && grams <= 5000;
   const preview = picked && valid ? mealMacros(picked, grams) : null;
 
-  const step = (delta: number) => {
+  /** − / +: de porción en porción (una rebanada más), o de 10 en 10 gramos. */
+  const step = (dir: 1 | -1) => {
     haptic.step();
-    setGramsText(String(stepGrams(valid ? grams : 0, delta)));
+    if (unit) {
+      const next = Math.max(unit.grams, (valid ? grams : 0) + dir * unit.grams);
+      setGramsText(String(Math.round(next * 10) / 10));
+    } else {
+      setGramsText(String(stepGrams(valid ? grams : 0, dir * 10)));
+    }
   };
+
+  const counted = unit && valid ? portionCount(unit.label, unit.grams, grams) : null;
 
   const save = (close: CloseSheet) => {
     if (slot === null || picked === null) return;
@@ -267,7 +278,11 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                           style={({ pressed }) => [styles.result, pressed && styles.pressed]}
                         >
                           <View style={styles.iconChip}>
-                            <Ionicons name="restaurant-outline" size={16} color={color.accent} />
+                            <Ionicons
+                              name={f.source === 'off' ? 'barcode-outline' : 'restaurant-outline'}
+                              size={16}
+                              color={color.accent}
+                            />
                           </View>
                           <Text style={styles.resultName} numberOfLines={2}>
                             {f.name}
@@ -294,21 +309,32 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                           <Chip
                             key={p.label}
                             label={`${p.label} · ${p.grams} g`}
-                            active={grams === p.grams}
+                            active={unit?.label === p.label}
                             onPress={() => {
                               haptic.step();
-                              setGramsText(String(p.grams));
+                              // Tocarla otra vez suma una más: "3 rebanadas" sin pesar nada.
+                              const again = unit?.label === p.label && valid;
+                              setUnit(p);
+                              setGramsText(String(again ? Math.round((grams + p.grams) * 10) / 10 : p.grams));
                             }}
                           />
                         ))}
+                        <Chip
+                          label="gramos"
+                          active={unit === null}
+                          onPress={() => {
+                            haptic.step();
+                            setUnit(null);
+                          }}
+                        />
                       </View>
                     ) : null}
 
                     <Animated.View style={[styles.stepper, shakeStyle]}>
                       <PressScale
-                        onPress={() => step(-10)}
+                        onPress={() => step(-1)}
                         accessibilityRole="button"
-                        accessibilityLabel="10 gramos menos"
+                        accessibilityLabel={unit ? `${unit.label} menos` : '10 gramos menos'}
                         hitSlop={8}
                         style={styles.stepBtn}
                       >
@@ -323,12 +349,12 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                           selectTextOnFocus
                           accessibilityLabel="Gramos"
                         />
-                        <Text style={styles.help}>gramos</Text>
+                        <Text style={styles.help}>{counted ? `gramos · ${counted}` : 'gramos'}</Text>
                       </View>
                       <PressScale
-                        onPress={() => step(10)}
+                        onPress={() => step(1)}
                         accessibilityRole="button"
-                        accessibilityLabel="10 gramos más"
+                        accessibilityLabel={unit ? `${unit.label} más` : '10 gramos más'}
                         hitSlop={8}
                         style={styles.stepBtn}
                       >
