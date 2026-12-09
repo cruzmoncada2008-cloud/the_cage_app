@@ -137,6 +137,14 @@ export function DayView({ athleteId }: { athleteId: string }) {
     [loadLocal, sync, refresh],
   );
 
+  // Cuando la cola sube algo por su cuenta (al volver la app, o en el intento
+  // de cada minuto) también hay que traer el día: si no, lo apuntado sin señal
+  // se quedaba en "subiendo…" y la meta no sumaba la actividad.
+  const lastSyncedAt = useSync((s) => s.lastSyncedAt);
+  useEffect(() => {
+    if (lastSyncedAt !== null) void refresh(day, day);
+  }, [lastSyncedAt]);
+
   // Al entrar a la pestaña y al volver la app del fondo: la última semana.
   const refreshWeek = useCallback(() => {
     const now = localDay();
