@@ -58,6 +58,7 @@ async def test_agua_suma_en_el_dia_y_tiene_meta(client: AsyncClient, mundo) -> N
     dia = await _dia(client, mundo, mundo.ca)
     assert dia["waterMl"] == 750
     assert dia["waterGoalMl"] == 2800
+    assert [w["ml"] for w in dia["water"]] == [250, 500]
 
 
 @pytest.mark.asyncio

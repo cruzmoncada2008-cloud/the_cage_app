@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, time, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dto import ActivityOut, MacrosOut, MealOut, NutritionDayOut, TrendWeekOut
+from app.api.dto import ActivityOut, MacrosOut, MealOut, NutritionDayOut, TrendWeekOut, WaterOut
 from app.domain.activities import ACTIVITIES
 from app.domain.nutrition import (
     ActivityLevel,
@@ -140,18 +140,20 @@ async def build_days(
     for m in meals:
         by_day.setdefault(m.eaten_on, []).append(m)
 
-    water: dict[date, int] = {}
+    water: dict[date, list[WaterOut]] = {}
     for w in (
         await session.execute(
-            select(WaterIntake).where(
+            select(WaterIntake)
+            .where(
                 WaterIntake.athlete_id == athlete_id,
                 WaterIntake.deleted_at.is_(None),
                 WaterIntake.day >= start,
                 WaterIntake.day <= end,
             )
+            .order_by(WaterIntake.created_at)
         )
     ).scalars():
-        water[w.day] = water.get(w.day, 0) + w.ml
+        water.setdefault(w.day, []).append(WaterOut.model_validate(w))
 
     acts: dict[date, list[ActivityLog]] = {}
     for a in (
@@ -212,7 +214,8 @@ async def build_days(
                 targets=targets,
                 totals=totals,
                 meals=[meal_out(m) for m in rows],
-                water_ml=water.get(day, 0),
+                water_ml=sum(w.ml for w in water.get(day, [])),
+                water=water.get(day, []),
                 water_goal_ml=water_goal_ml(weight) if weight is not None else None,
                 activities=[activity_out(a) for a in day_acts],
                 activity_kcal=extra,

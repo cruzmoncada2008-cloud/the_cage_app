@@ -1092,6 +1092,8 @@ class NutritionDayOut(ApiModel):
     totals: MacrosOut
     meals: list[MealOut]
     water_ml: int = 0
+    #: Cada vaso, del más viejo al más nuevo (para deshacer el último).
+    water: list[WaterOut] = []
     #: None si no hay peso apuntado.
     water_goal_ml: int | None = None
     activities: list[ActivityOut] = []
