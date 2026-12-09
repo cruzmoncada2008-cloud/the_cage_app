@@ -41,7 +41,8 @@ def off_falso(monkeypatch: pytest.MonkeyPatch) -> list[str]:
             if GALLETA["code"] in url:
                 return {"status": 1, "product": GALLETA}
             return {"status": 0}
-        return {"products": [GALLETA, SIN_KCAL]}
+        # El buscador nuevo trae la marca como etiquetas.
+        return {"hits": [{**GALLETA, "brands": ["xx:pozuelo"]}, SIN_KCAL]}
 
     monkeypatch.setattr(off, "_fetch_json", fake)
     return pedidas
@@ -160,3 +161,17 @@ async def test_receta_con_un_ingrediente_que_no_existe_404(client: AsyncClient, 
     assert (
         await client.post(f"{URL}/recipe", headers=mundo.ca, json=receta)
     ).status_code == 404
+
+
+def test_la_marca_sirve_como_texto_o_como_etiquetas() -> None:
+    base = {"code": "1", "product_name": "Pinolillo", "nutriments": {"energy-kcal_100g": 400}}
+    assert off.parse({**base, "brands": "Sasa, Otra"}).name == "Pinolillo (Sasa)"
+    assert off.parse({**base, "brands": ["xx:de-mi-pais"]}).name == "Pinolillo (De Mi Pais)"
+    assert off.parse(base).name == "Pinolillo"
+
+
+def test_descarta_valores_imposibles() -> None:
+    base = {"code": "1", "product_name": "X"}
+    assert off.parse({**base, "nutriments": {"energy-kcal_100g": 0}}) is not None  # agua
+    assert off.parse({**base, "nutriments": {"energy-kcal_100g": 4500}}) is None
+    assert off.parse({**base, "nutriments": {"energy-kcal_100g": 400, "fat_100g": 140}}) is None

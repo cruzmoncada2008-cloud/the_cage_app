@@ -18,6 +18,10 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 BASE = "https://world.openfoodfacts.org"
+#: El buscador nuevo. El viejo (`/cgi/search.pl`) permite unas 10 búsquedas por
+#: minuto y responde 503 en cuanto se satura; traer un producto por código sigue
+#: en BASE, que tiene un límite mucho más alto.
+SEARCH = "https://search.openfoodfacts.org"
 USER_AGENT = "TheCage/1.0 (nutricion de un gimnasio)"
 FIELDS = "code,product_name,brands,nutriments,serving_quantity"
 TIMEOUT_S = 8
@@ -62,6 +66,15 @@ def _number(nutriments: dict[str, Any], key: str) -> float | None:
         return None
 
 
+def _brand(raw: Any) -> str:
+    """La primera marca. La API de productos la da como texto ("Sasa, Otra");
+    el buscador, como etiquetas (["xx:de-mi-pais"])."""
+    if isinstance(raw, list):
+        first = str(raw[0]) if raw else ""
+        return first.split(":", 1)[-1].replace("-", " ").strip().title()
+    return str(raw or "").split(",")[0].strip()
+
+
 def parse(p: dict[str, Any]) -> OffProduct | None:
     """Un producto de OFF, o None si le faltan las kcal o el nombre (no sirve para apuntar)."""
     nutriments = p.get("nutriments") or {}
@@ -70,7 +83,15 @@ def parse(p: dict[str, Any]) -> OffProduct | None:
     code = str(p.get("code") or "").strip()
     if kcal is None or not name or not code:
         return None
-    brand = (p.get("brands") or "").split(",")[0].strip()
+    macros = [
+        _number(nutriments, k) or 0.0
+        for k in ("proteins_100g", "carbohydrates_100g", "fat_100g")
+    ]
+    # Open Food Facts lo llena cualquiera: un valor imposible es un error de captura.
+    # (0 kcal sí existe: agua, refrescos sin azúcar.)
+    if not 0 <= kcal <= 900 or any(m > 100 for m in macros):
+        return None
+    brand = _brand(p.get("brands"))
     full = f"{name} ({brand})" if brand else name
     serving = _number(p, "serving_quantity")
     return OffProduct(
@@ -85,18 +106,9 @@ def parse(p: dict[str, Any]) -> OffProduct | None:
 
 
 async def search(query: str) -> list[OffProduct]:
-    params = urlencode(
-        {
-            "search_terms": query,
-            "search_simple": 1,
-            "action": "process",
-            "json": 1,
-            "page_size": 20,
-            "fields": FIELDS,
-        }
-    )
-    data = await _get(f"{BASE}/cgi/search.pl?{params}")
-    return [p for p in (parse(x) for x in data.get("products") or []) if p is not None]
+    params = urlencode({"q": query, "page_size": 20, "fields": FIELDS})
+    data = await _get(f"{SEARCH}/search?{params}")
+    return [p for p in (parse(x) for x in data.get("hits") or []) if p is not None]
 
 
 async def product(code: str) -> OffProduct | None:
