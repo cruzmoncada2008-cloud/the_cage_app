@@ -23,13 +23,12 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ApiError } from '@/api/client';
-import { getBody, putBody } from '@/api/endpoints';
+import { putBody } from '@/api/endpoints';
 import type { ActivityLevel, BodyOut, Sex } from '@/api/types';
 import { PressScale } from '@/components/PressScale';
 import { newClientId } from '@/db';
 import { EASE_OUT, SWAP_IN, haptic } from '@/lib/motion';
 import { datePartsToIso, isoToDateParts, localDay, stepValue } from '@/lib/nutrition';
-import { useRemote } from '@/lib/remote';
 import { useSync } from '@/stores/sync';
 import { enqueueWeight } from '@/sync/queue';
 import { color, palette, radius, space, type } from '@/theme/tokens';
@@ -53,17 +52,6 @@ const HELP_IN = FadeIn.duration(150);
 /** Cuánto espera el "✓ Guardado" antes de volver al día. */
 const SAVED_HOLD_MS = 700;
 
-/** Carga el perfil y muestra el formulario. Lo usan Comida y Ajustes. */
-export function BodyPanel({ athleteId, onSaved }: { athleteId: string; onSaved?: () => void }) {
-  const remote = useRemote<BodyOut | null>(
-    useCallback(() => getBody(athleteId), [athleteId]),
-    [athleteId],
-  );
-  if (remote.loading) return <Text style={[styles.help, styles.center]}>Cargando…</Text>;
-  if (remote.error) return <Text style={[styles.error, styles.center]}>{remote.error}</Text>;
-  return <BodyForm athleteId={athleteId} initial={remote.data} onSaved={onSaved} />;
-}
-
 /** El "tiembla" de un bloque con algo mal: corto y sin rebote al final. */
 function useShake() {
   const x = useSharedValue(0);
@@ -77,7 +65,11 @@ function useShake() {
 
 const num = (s: string) => Number(s.replace(',', '.'));
 
-function BodyForm({
+/**
+ * El formulario completo, para la primera vez (sin perfil no hay metas). Después
+ * cada dato se cambia por separado desde la lista (`ProfileView`).
+ */
+export function BodyForm({
   athleteId,
   initial,
   onSaved,
@@ -189,7 +181,13 @@ function BodyForm({
       </Field>
 
       <Field index={4} label="Actividad fuera del gym" shake={activityShake}>
-        <Segmented label="Actividad fuera del gym" options={ACTIVITY} value={activity} onChange={setActivity} />
+        <Segmented
+          label="Actividad fuera del gym"
+          options={ACTIVITY}
+          value={activity}
+          onChange={setActivity}
+          columns={2}
+        />
         {help ? (
           <Animated.Text key={activity} entering={HELP_IN} style={[styles.help, styles.center]}>
             {help}

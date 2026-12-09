@@ -217,3 +217,35 @@ export function stepValue(
   const next = Math.min(max, Math.max(min, base + dir * step));
   return String(Math.round(next * 10) / 10);
 }
+
+/** Índice de masa corporal, kg / m², con un decimal. */
+export function bmi(kg: number, heightCm: number): number {
+  const m = heightCm / 100;
+  return Math.round((kg / (m * m)) * 10) / 10;
+}
+
+/**
+ * Categoría de la OMS. Ojo: en atletas de fuerza el IMC sobrestima, porque
+ * no distingue músculo de grasa; la pantalla lo dice.
+ */
+export function bmiLabel(value: number): string {
+  if (value < 18.5) return 'Bajo peso';
+  if (value < 25) return 'Peso normal';
+  if (value < 30) return 'Sobrepeso';
+  return 'Obesidad';
+}
+
+/** Años cumplidos el día `day` (YYYY-MM-DD) por quien nació `birth`. */
+export function ageOn(birth: string, day: string = localDay()): number {
+  return Number(day.slice(0, 4)) - Number(birth.slice(0, 4)) - (day.slice(5) < birth.slice(5) ? 1 : 0);
+}
+
+/** El valor de la marca `i` de una regla que empieza en `min` y avanza de a `step`. */
+export function rulerValue(i: number, min: number, step: number): number {
+  return Math.round((min + i * step) * 100) / 100;
+}
+
+/** La marca más cercana a `value`, dentro de [0, count − 1]. */
+export function rulerIndex(value: number, min: number, step: number, count: number): number {
+  return Math.min(count - 1, Math.max(0, Math.round((value - min) / step)));
+}

@@ -40,7 +40,7 @@ import { enqueueMeal, enqueueMealDelete } from '@/sync/queue';
 import { color, palette, radius, space, type } from '@/theme/tokens';
 
 import { AddMealSheet } from './AddMealSheet';
-import { BodyPanel } from './BodyForm';
+import { BodyPanel } from './ProfileView';
 import { MealRow } from './MealRow';
 
 const MEAL_LABEL: Record<MealSlot, string> = {
@@ -153,6 +153,7 @@ export function DayView({ athleteId }: { athleteId: string }) {
             setEditingBody(false);
             refreshWeek();
           }}
+          onChanged={refreshWeek}
         />
         <Pressable onPress={() => setEditingBody(false)} accessibilityRole="button" hitSlop={8} style={styles.backLink}>
           <Text style={styles.link}>Volver</Text>

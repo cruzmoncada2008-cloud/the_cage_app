@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   type LocalMeal,
+  ageOn,
+  bmi,
+  bmiLabel,
   datePartsToIso,
   isoToDateParts,
   localDay,
@@ -9,6 +12,8 @@ import {
   normalizeName,
   parsePer100,
   pendingMealIds,
+  rulerIndex,
+  rulerValue,
   portionsToText,
   shiftDay,
   stepGrams,
@@ -200,5 +205,42 @@ describe('stepValue', () => {
   it('no se sale de los límites', () => {
     expect(stepValue('250', 1, 1, 100, 250)).toBe('250');
     expect(stepValue('20', -1, 0.5, 20, 400)).toBe('20');
+  });
+});
+
+describe('bmi y bmiLabel', () => {
+  it('kg / m² con un decimal', () => {
+    expect(bmi(80, 180)).toBe(24.7);
+    expect(bmi(60, 165)).toBe(22);
+  });
+
+  it('las categorías de la OMS', () => {
+    expect(bmiLabel(18.4)).toBe('Bajo peso');
+    expect(bmiLabel(18.5)).toBe('Peso normal');
+    expect(bmiLabel(24.9)).toBe('Peso normal');
+    expect(bmiLabel(25)).toBe('Sobrepeso');
+    expect(bmiLabel(30)).toBe('Obesidad');
+  });
+});
+
+describe('ageOn', () => {
+  it('años cumplidos a esa fecha', () => {
+    expect(ageOn('1996-06-15', '2026-06-14')).toBe(29);
+    expect(ageOn('1996-06-15', '2026-06-15')).toBe(30);
+  });
+});
+
+describe('regla: rulerValue y rulerIndex', () => {
+  it('la marca i vale min + i·paso, sin errores de coma flotante', () => {
+    expect(rulerValue(0, 20, 0.5)).toBe(20);
+    expect(rulerValue(121, 20, 0.5)).toBe(80.5);
+    expect(rulerValue(3, 0.1, 0.1)).toBe(0.4);
+  });
+
+  it('rulerIndex es la vuelta, redondea al más cercano y no se sale', () => {
+    expect(rulerIndex(80.5, 20, 0.5, 761)).toBe(121);
+    expect(rulerIndex(80.6, 20, 0.5, 761)).toBe(121);
+    expect(rulerIndex(5, 20, 0.5, 761)).toBe(0);
+    expect(rulerIndex(999, 20, 0.5, 761)).toBe(760);
   });
 });

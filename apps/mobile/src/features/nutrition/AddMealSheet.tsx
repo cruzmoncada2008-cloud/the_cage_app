@@ -8,35 +8,15 @@
  * la hoja baja.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import {
-  Dimensions,
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, {
-  Extrapolation,
-  cancelAnimation,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { useEffect, useState } from 'react';
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
 import { Chip } from '@/components/Chip';
 import { PressScale } from '@/components/PressScale';
+import { type CloseSheet, Sheet } from '@/components/Sheet';
 import { type LocalFood, recentFoods, searchFoods } from '@/db/nutrition';
-import { EASE_OUT, EASE_SHEET, haptic, project, rubberband } from '@/lib/motion';
+import { EASE_OUT, haptic } from '@/lib/motion';
 import { type MealSlot, mealMacros, stepGrams } from '@/lib/nutrition';
 import { color, palette, radius, space } from '@/theme/tokens';
 
@@ -64,59 +44,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
   const [picked, setPicked] = useState<LocalFood | null>(null);
   const [gramsText, setGramsText] = useState('');
 
-  // ── La hoja: posición, altura medida y arrastre (igual que DeviationSheet) ──
-  const y = useSharedValue(Dimensions.get('window').height);
-  const startY = useSharedValue(0);
-  const height = useSharedValue(600);
   const shakeX = useSharedValue(0);
-
-  const dismiss = useCallback(
-    (then?: () => void) => {
-      then?.();
-      y.set(
-        withTiming(height.get(), { duration: 220, easing: EASE_OUT }, (finished) => {
-          if (finished) scheduleOnRN(onClose);
-        }),
-      );
-    },
-    [y, height, onClose],
-  );
-
-  const pan = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetY([-10, 10])
-        .onStart(() => {
-          cancelAnimation(y);
-          startY.set(y.get());
-        })
-        .onUpdate((e) => {
-          const next = startY.get() + e.translationY;
-          y.set(next >= 0 ? next : rubberband(next, height.get()));
-        })
-        .onEnd((e) => {
-          if (y.get() + project(e.velocityY) > height.get() * 0.4) {
-            y.set(
-              withSpring(
-                height.get(),
-                { duration: 300, dampingRatio: 1, velocity: e.velocityY, overshootClamping: true },
-                (finished) => {
-                  if (finished) scheduleOnRN(onClose);
-                },
-              ),
-            );
-          } else {
-            y.set(withSpring(0, { duration: 300, dampingRatio: 0.8, velocity: e.velocityY }));
-            scheduleOnRN(haptic.commit);
-          }
-        }),
-    [y, startY, height, onClose],
-  );
-
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
-  const backdropStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(y.get(), [0, height.get()], [1, 0], Extrapolation.CLAMP),
-  }));
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
 
   // Al abrir: limpio, con los recientes frescos. Antes de pintar, para que la
@@ -129,10 +57,6 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
     setGramsText('');
     void recentFoods().then(setRecents);
   }, [slot]);
-
-  useLayoutEffect(() => {
-    if (slot !== null) y.set(withTiming(0, { duration: 300, easing: EASE_SHEET }));
-  }, [slot, y]);
 
   useEffect(() => {
     if (query.trim() === '') {
@@ -163,7 +87,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
     setGramsText(String(stepGrams(valid ? grams : 0, delta)));
   };
 
-  const save = () => {
+  const save = (close: CloseSheet) => {
     if (slot === null || picked === null) return;
     if (!valid) {
       haptic.error();
@@ -175,24 +99,14 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
       return;
     }
     haptic.success();
-    dismiss(() => onSave(slot, picked, grams));
+    close(() => onSave(slot, picked, grams));
   };
 
   return (
-    <Modal visible={slot !== null} transparent animationType="none" onRequestClose={() => dismiss()}>
-      {/* En Android un Modal es otra ventana: los gestos necesitan su propia raíz. */}
-      <GestureHandlerRootView style={styles.lift}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
-        <KeyboardAvoidingView style={styles.lift} behavior="padding">
-          <Pressable style={styles.lift} onPress={() => dismiss()} accessibilityLabel="Cerrar" />
+    <Sheet visible={slot !== null} onClose={onClose}>
+      {(close) => (
+              <>
 
-          <GestureDetector gesture={pan}>
-            <Animated.View
-              onLayout={(e) => height.set(e.nativeEvent.layout.height)}
-              style={[styles.sheet, sheetStyle]}
-            >
-              <View style={styles.grabber} />
-              <View style={styles.body}>
                 <Text style={styles.title}>{picked ? picked.name : 'Agregar comida'}</Text>
                 <Text style={styles.subject}>
                   {picked
@@ -308,7 +222,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                         <Text style={styles.secondaryText}>Otro alimento</Text>
                       </PressScale>
                       <PressScale
-                        onPress={save}
+                        onPress={() => save(close)}
                         accessibilityRole="button"
                         containerStyle={styles.grow}
                         style={[styles.primary, !valid && styles.off]}
@@ -318,12 +232,9 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                     </View>
                   </>
                 )}
-              </View>
-            </Animated.View>
-          </GestureDetector>
-        </KeyboardAvoidingView>
-      </GestureHandlerRootView>
-    </Modal>
+              </>
+      )}
+    </Sheet>
   );
 }
 
@@ -337,24 +248,6 @@ function Macro({ label, value, strong }: { label: string; value?: number; strong
 }
 
 const styles = StyleSheet.create({
-  lift: { flex: 1 },
-  backdrop: { backgroundColor: 'rgba(10,10,10,0.72)' },
-  sheet: {
-    backgroundColor: color.bgRaised,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderTopWidth: 1,
-    borderColor: color.border,
-  },
-  grabber: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: color.border,
-    alignSelf: 'center',
-    marginTop: space.md,
-  },
-  body: { padding: space.lg, paddingBottom: space.xxl, gap: space.md },
   title: { color: color.text, fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
   subject: { color: color.textMuted, fontSize: 13, marginTop: -6 },
   label: { color: color.textMuted, fontSize: 10.5, fontWeight: '500', letterSpacing: 2.9, textTransform: 'uppercase' },
