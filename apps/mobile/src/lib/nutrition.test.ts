@@ -25,6 +25,7 @@ import {
   ringRotations,
   rulerIndex,
   rulerValue,
+  searchWords,
   stepsToWalkMinutes,
   portionsToText,
   shiftDay,
@@ -409,5 +410,18 @@ describe('contar por porción', () => {
   it('si no es una cantidad redonda de porciones, null (se muestra en gramos)', () => {
     expect(portionCount('1 rebanada', 20, 33)).toBeNull();
     expect(portionCount('1/2 pechuga', 86, 172)).toBe('2 × 1/2 pechuga');
+  });
+});
+
+describe('buscar por palabras', () => {
+  it('cada palabra cuenta sin importar el orden; las de relleno no', () => {
+    expect(searchWords('Pechuga de pavo Cinta')).toEqual(['pechuga', 'pavo', 'cinta']);
+    expect(searchWords('  JAMÓN   con queso ')).toEqual(['jamon', 'queso']);
+  });
+  it('si solo hay relleno, se busca tal cual', () => {
+    expect(searchWords('de')).toEqual(['de']);
+  });
+  it('escapa los comodines de LIKE', () => {
+    expect(searchWords('100%_puro')).toEqual(['100\\%\\_puro']);
   });
 });

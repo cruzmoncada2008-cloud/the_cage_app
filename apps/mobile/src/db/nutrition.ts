@@ -7,7 +7,7 @@
 
 import type { FoodOut, PortionIO } from '@/api/types';
 import { openDb, readSetting, writeSetting } from '@/db';
-import { type LocalMeal, type MealSlot, normalizeName } from '@/lib/nutrition';
+import { type LocalMeal, type MealSlot, normalizeName, searchWords } from '@/lib/nutrition';
 
 export interface LocalFood {
   id: string;
@@ -110,16 +110,18 @@ export async function findFoodByCode(code: string): Promise<LocalFood | null> {
  * "leche" no debe enterrar la leche entera bajo cien marcas.
  */
 export async function searchFoods(query: string, limit = 30): Promise<LocalFood[]> {
-  const term = normalizeName(query);
+  const words = searchWords(query);
+  if (words.length === 0) return [];
   const db = await openDb();
+  const where = words.map(() => "name_norm LIKE ? ESCAPE '\\'").join(' AND ');
   const rows = await db.getAllAsync<FoodRow>(
     `SELECT id, name, source, kcal, protein_g, carbs_g, fat_g, portions
      FROM foods
-     WHERE name_norm LIKE ?
-     ORDER BY (name_norm LIKE ?) DESC, (source = 'off'), name_norm
+     WHERE ${where}
+     ORDER BY (name_norm LIKE ? ESCAPE '\\') DESC, (source = 'off'), name_norm
      LIMIT ?`,
-    `%${term}%`,
-    `${term}%`,
+    ...words.map((w) => `%${w}%`),
+    `${words[0]}%`,
     limit,
   );
   return rows.map(toFood);

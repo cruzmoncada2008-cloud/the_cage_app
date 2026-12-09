@@ -463,3 +463,16 @@ export function portionCount(label: string, portionGrams: number, grams: number)
   const tail = cut === -1 ? '' : rest.slice(cut);
   return `${n} ${head.split(' ').map(pluralWord).join(' ')}${tail}`;
 }
+
+const FILLER = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'con', 'y', 'en', 'a']);
+
+/**
+ * Las palabras de una búsqueda, normalizadas y listas para `LIKE`: cada una
+ * tiene que aparecer en el nombre, en cualquier orden ("pechuga pavo cinta"
+ * encuentra "Jamón de Pechuga de Pavo (Cinta Azul)"). Sin las de relleno.
+ */
+export function searchWords(query: string): string[] {
+  const all = normalizeName(query).split(/\s+/).filter(Boolean);
+  const words = all.filter((w) => !FILLER.has(w));
+  return (words.length > 0 ? words : all).slice(0, 6).map((w) => w.replace(/[\\%_]/g, (c) => `\\${c}`));
+}
