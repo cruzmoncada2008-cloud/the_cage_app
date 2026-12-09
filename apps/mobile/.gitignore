@@ -4,3 +4,9 @@ dist/
 web-build/
 *.log
 expo-env.d.ts
+
+# Las carpetas nativas las genera `expo prebuild` (al compilar un APK de
+# desarrollo). No se versionan: si EAS las ve sin ignorar, cree que el
+# proyecto es "bare" y `eas update` falla con la politica de runtimeVersion.
+/android/
+/ios/
