@@ -22,7 +22,7 @@ import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
 import { type LocalFood, applyFoods, findFoodByCode, recentFoods, searchFoods } from '@/db/nutrition';
 import { EASE_OUT, haptic } from '@/lib/motion';
-import { type MealSlot, mealMacros, stepGrams } from '@/lib/nutrition';
+import { type MealSlot, isStoreCode, mealMacros, stepGrams } from '@/lib/nutrition';
 
 import { BarcodeScanner } from './BarcodeScanner';
 import { color, palette, radius, space } from '@/theme/tokens';
@@ -137,6 +137,11 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
     const local =
       (await findFoodByCode(code)) ?? (code.length === 12 ? await findFoodByCode(`0${code}`) : null);
     if (local) return pick(local);
+    if (isStoreCode(code)) {
+      return setOffMsg(
+        'Ese código lo pone el súper (producto pesado o empacado ahí): no está en ninguna base de datos. Búscalo por nombre.',
+      );
+    }
     setOffMsg('Buscando el producto…');
     try {
       const food = await importOff(code);
@@ -145,7 +150,8 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
       pick(food);
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
-        setOffMsg(`Open Food Facts no tiene el código ${code}. Búscalo por nombre o pídeselo a tu coach.`);
+        // El servidor dice por qué: no existe, o existe sin calorías.
+        setOffMsg(`${e.message} Búscalo por nombre o pídeselo a tu coach.`);
       } else {
         offError(e);
       }

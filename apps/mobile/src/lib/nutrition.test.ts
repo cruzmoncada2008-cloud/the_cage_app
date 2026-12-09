@@ -11,6 +11,7 @@ import {
   pendingTracking,
   recipePer100,
   datePartsToIso,
+  isStoreCode,
   isValidBarcode,
   isoToDateParts,
   localDay,
@@ -379,5 +380,17 @@ describe('pasos', () => {
     expect(stepsToWalkMinutes(4230)).toBe(42);
     expect(stepsToWalkMinutes(40)).toBe(0);
     expect(stepsToWalkMinutes(90000)).toBe(600);
+  });
+});
+
+describe('código de la tienda', () => {
+  it('los que empiezan por 2 los pone el súper (pesados o empacados ahí)', () => {
+    expect(isStoreCode('2431900419063')).toBe(true);
+    expect(isStoreCode('0212345678906')).toBe(true);
+    expect(isStoreCode('212345678906')).toBe(true);
+  });
+  it('un producto de marca no', () => {
+    expect(isStoreCode('7445072001167')).toBe(false);
+    expect(isStoreCode('021000658831')).toBe(false);
   });
 });

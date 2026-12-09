@@ -208,8 +208,16 @@ async def import_off(code: str, session: SessionDep, _user: ActiveUser) -> FoodO
         p = await off.product(code)
     except off.OffUnavailable as exc:
         raise OFF_CAIDO from exc
+    except off.OffIncomplete as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Open Food Facts tiene ese producto, pero sin las calorías: así no sirve "
+            "para apuntarlo.",
+        ) from exc
     if p is None:
-        raise NO_ENCONTRADO
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Open Food Facts no tiene ese código."
+        )
 
     now = _now()
     food = existing or Food(source=FoodSource.OFF.value, source_code=p.code, created_at=now)

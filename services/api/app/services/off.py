@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
@@ -31,6 +32,10 @@ class OffUnavailable(Exception):
     """Open Food Facts no respondió (sin red, caído o respuesta rota)."""
 
 
+class OffIncomplete(Exception):
+    """Open Food Facts tiene el producto, pero sin calorías o sin nombre."""
+
+
 @dataclass(frozen=True)
 class OffProduct:
     code: str
@@ -46,8 +51,15 @@ class OffProduct:
 def _fetch_json(url: str) -> dict[str, Any]:
     """La única función que sale a internet. Los tests la reemplazan."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # noqa: S310 (URL fija https)
-        return json.load(resp)
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # noqa: S310 (URL fija https)
+            return json.load(resp)
+    except urllib.error.HTTPError as exc:
+        # La API de productos responde 404 a un código que no conoce, con un JSON
+        # que lo dice ("status": 0). Eso no es una caída: es "no existe".
+        if exc.code == 404:
+            return json.load(exc)
+        raise
 
 
 async def _get(url: str) -> dict[str, Any]:
@@ -115,4 +127,7 @@ async def product(code: str) -> OffProduct | None:
     data = await _get(f"{BASE}/api/v2/product/{quote(code)}?fields={FIELDS}")
     if data.get("status") != 1:
         return None
-    return parse(data.get("product") or {})
+    found = parse(data.get("product") or {})
+    if found is None:
+        raise OffIncomplete(code)
+    return found

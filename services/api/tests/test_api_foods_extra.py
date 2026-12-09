@@ -40,6 +40,12 @@ def off_falso(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         if "/product/" in url:
             if GALLETA["code"] in url:
                 return {"status": 1, "product": GALLETA}
+            if "7445072001167" in url:
+                # Existe, pero nadie le cargó la tabla nutricional.
+                return {
+                    "status": 1,
+                    "product": {"code": "7445072001167", "product_name": "Bic uva"},
+                }
             return {"status": 0}
         # El buscador nuevo trae la marca como etiquetas.
         return {"hits": [{**GALLETA, "brands": ["xx:pozuelo"]}, SIN_KCAL]}
@@ -91,6 +97,18 @@ async def test_importar_un_producto_lo_agrega_al_catalogo(
 async def test_producto_que_no_existe_404(client: AsyncClient, mundo, off_falso) -> None:  # noqa: F811
     r = await client.post(f"{URL}/off/0000000000000", headers=mundo.aa)
     assert r.status_code == 404
+    assert r.json()["detail"] == "Open Food Facts no tiene ese código."
+
+
+@pytest.mark.asyncio
+async def test_producto_sin_calorias_dice_por_que_no_sirve(
+    client: AsyncClient,
+    mundo,  # noqa: F811
+    off_falso,
+) -> None:
+    r = await client.post(f"{URL}/off/7445072001167", headers=mundo.aa)
+    assert r.status_code == 404
+    assert "sin las calorías" in r.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -177,3 +195,19 @@ def test_descarta_valores_imposibles() -> None:
     assert off.parse({**base, "nutriments": {"energy-kcal_100g": 0}}) is not None  # agua
     assert off.parse({**base, "nutriments": {"energy-kcal_100g": 4500}}) is None
     assert off.parse({**base, "nutriments": {"energy-kcal_100g": 400, "fat_100g": 140}}) is None
+
+
+def test_off_que_responde_404_es_producto_inexistente_no_caida(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La API de productos responde 404 (con JSON) a un código que no conoce."""
+    import io
+    import urllib.error
+    import urllib.request
+
+    def urlopen(req, timeout):  # noqa: ANN001, ARG001
+        body = io.BytesIO(b'{"code":"1","status":0,"status_verbose":"product not found"}')
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    assert off._fetch_json(off.BASE + "/api/v2/product/1")["status"] == 0

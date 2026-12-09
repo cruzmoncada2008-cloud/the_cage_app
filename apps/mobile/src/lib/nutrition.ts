@@ -426,3 +426,13 @@ export function isValidBarcode(code: string): boolean {
 export function stepsToWalkMinutes(steps: number): number {
   return Math.min(600, Math.round(steps / 100));
 }
+
+/**
+ * Un código que pone el supermercado (prefijos GS1 20–29 y UPC-A que empieza
+ * por 2): productos pesados o empacados en la tienda, como carne o queso.
+ * Ninguna base de datos los tiene; no vale la pena preguntar.
+ */
+export function isStoreCode(code: string): boolean {
+  if (code.length === 13) return /^(2|02)/.test(code);
+  return code.startsWith('2');
+}
