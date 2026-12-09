@@ -60,6 +60,7 @@ from app.models import (
     UserRole,
     WaterIntake,
 )
+from app.models.nutrition import MICROS
 from app.services.nutrition import (
     FALLBACK_WEIGHT_KG,
     activity_out,
@@ -286,6 +287,9 @@ async def upsert_meal(
     row.protein_g = food.protein_g * factor
     row.carbs_g = food.carbs_g * factor
     row.fat_g = food.fat_g * factor
+    for key in MICROS:
+        value = getattr(food, key)
+        setattr(row, key, None if value is None else value * factor)
     row.deleted_at = None
     await session.commit()
     return meal_out(row)

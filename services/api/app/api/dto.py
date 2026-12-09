@@ -978,6 +978,12 @@ class FoodOut(FoodIn):
     name_norm: str
     source: str
     updated_at: datetime
+    #: Por 100 g. None = sin dato.
+    fiber_g: float | None = None
+    calcium_mg: float | None = None
+    iron_mg: float | None = None
+    vitamin_c_mg: float | None = None
+    sodium_mg: float | None = None
     #: Solo puede venir en true en una sincronizacion con `since`: es como el
     #: movil se entera de que tiene que quitarlo de su copia.
     deleted: bool = False
@@ -1022,6 +1028,18 @@ class MacrosOut(ApiModel):
     protein_g: float
     carbs_g: float
     fat_g: float
+
+
+class MicrosOut(ApiModel):
+    """Lo que suman las comidas del día cuyo alimento tiene el dato."""
+
+    fiber_g: float = 0
+    calcium_mg: float = 0
+    iron_mg: float = 0
+    vitamin_c_mg: float = 0
+    sodium_mg: float = 0
+    #: Cuántas comidas del día traen micronutrientes: el total es "al menos".
+    meals_with_data: int = 0
 
 
 class WaterIn(ApiModel):
@@ -1099,6 +1117,7 @@ class NutritionDayOut(ApiModel):
     activities: list[ActivityOut] = []
     #: Lo que suman las actividades a la meta del día.
     activity_kcal: int = 0
+    micros: MicrosOut = MicrosOut()
 
 
 class OffProductOut(ApiModel):

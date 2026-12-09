@@ -80,7 +80,11 @@ fly ssh console --command "python -m scripts.seed_foods"
 fly ssh console --pty --command "python -m scripts.create_admin"
 ```
 
-El segundo necesita `--pty` porque pide la contraseña por teclado.
+El último necesita `--pty` porque pide la contraseña por teclado.
+
+`seed_foods` es idempotente: vuelve a correrlo cada vez que cambie
+`data/foods_ca.csv` (por ejemplo, al agregar los micronutrientes). Actualiza los
+valores del INCAP y respeta las porciones que un coach haya agregado a mano.
 
 ## 7. Apuntar la app al servidor
 

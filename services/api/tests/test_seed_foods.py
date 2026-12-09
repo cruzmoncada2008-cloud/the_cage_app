@@ -71,3 +71,29 @@ def test_la_imagen_de_produccion_lleva_los_datos() -> None:
     api_root = Path(__file__).resolve().parents[1]
     dockerfile = (api_root / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY --chown=cage:cage data ./data" in dockerfile
+
+
+@pytest.mark.asyncio
+async def test_seed_carga_micronutrientes_y_deja_vacio_lo_que_no_hay(
+    session: AsyncSession,
+) -> None:
+    await seed_session(session)
+    rows = {
+        f.source_code: f
+        for f in (
+            await session.execute(select(Food).where(Food.source_code.in_(["9035", "13004"])))
+        ).scalars()
+    }
+    frijol = rows["9035"]
+    assert (frijol.fiber_g, frijol.calcium_mg, frijol.iron_mg) == (7.4, 28, 2.94)
+    assert (frijol.vitamin_c_mg, frijol.sodium_mg) == (1, 2)
+    # Fila incompleta en la tabla: mejor sin dato que un valor de otra columna.
+    assert rows["13004"].fiber_g is None
+
+
+def test_micronutrientes_en_rangos_razonables() -> None:
+    for f in load_csv():
+        m = f.micros
+        assert all(v is None or v >= 0 for v in m.values()), f.name
+        assert m["fiber_g"] is None or m["fiber_g"] <= 100, f.name
+        assert m["sodium_mg"] is None or m["sodium_mg"] <= 40000, f.name

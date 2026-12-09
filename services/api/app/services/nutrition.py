@@ -14,7 +14,15 @@ from datetime import UTC, date, datetime, time, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dto import ActivityOut, MacrosOut, MealOut, NutritionDayOut, TrendWeekOut, WaterOut
+from app.api.dto import (
+    ActivityOut,
+    MacrosOut,
+    MealOut,
+    MicrosOut,
+    NutritionDayOut,
+    TrendWeekOut,
+    WaterOut,
+)
 from app.domain.activities import ACTIVITIES
 from app.domain.nutrition import (
     ActivityLevel,
@@ -40,6 +48,7 @@ from app.models import (
     TrainingSession,
     WaterIntake,
 )
+from app.models.nutrition import MICROS
 
 #: ponytail: hora local fija del gym. Nicaragua no tiene horario de verano, y
 #: hoy todos los atletas estan en el mismo gym. Con atletas en otros paises,
@@ -219,6 +228,7 @@ async def build_days(
                 water_goal_ml=water_goal_ml(weight) if weight is not None else None,
                 activities=[activity_out(a) for a in day_acts],
                 activity_kcal=extra,
+                micros=_micros(rows),
             )
         )
         day += timedelta(days=1)
@@ -292,3 +302,11 @@ async def weekly_trend(
             )
         )
     return out
+
+
+def _micros(rows: list[MealEntry]) -> MicrosOut:
+    known = [m for m in rows if m.fiber_g is not None]
+    return MicrosOut(
+        **{k: round(sum(getattr(m, k) or 0 for m in known), 1) for k in MICROS},
+        meals_with_data=len(known),
+    )

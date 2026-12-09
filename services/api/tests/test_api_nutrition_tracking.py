@@ -254,3 +254,63 @@ async def test_tendencia_promedia_por_semana_los_dias_con_comida(
         "avgKcal": 260.0,
         "avgProteinG": 5.4,
     }
+
+
+# ── Micronutrientes ──────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_el_dia_suma_micronutrientes_de_las_comidas_con_dato(
+    client: AsyncClient,
+    mundo,  # noqa: F811
+    session,
+) -> None:
+    from app.models import Food
+
+    con = Food(
+        name="Frijol de prueba",
+        name_norm=f"frijol {uuid.uuid4()}",
+        source="custom",
+        kcal=127,
+        protein_g=8.7,
+        carbs_g=22.8,
+        fat_g=0.5,
+        portions=[],
+        fiber_g=7.4,
+        calcium_mg=28,
+        iron_mg=2.94,
+        vitamin_c_mg=1,
+        sodium_mg=2,
+    )
+    sin = Food(
+        name="Arroz de prueba",
+        name_norm=f"arroz {uuid.uuid4()}",
+        source="custom",
+        kcal=130,
+        protein_g=2.7,
+        carbs_g=28,
+        fat_g=0.3,
+        portions=[],
+    )
+    session.add_all([con, sin])
+    await session.commit()
+    for food, g in ((con, 200), (sin, 150)):
+        comida = {
+            "clientId": str(uuid.uuid4()),
+            "eatenOn": DIA,
+            "meal": "cena",
+            "foodId": str(food.id),
+            "grams": g,
+        }
+        r = await client.post(_url(mundo, "meals"), headers=mundo.aa, json=comida)
+        assert r.status_code == 200, r.text
+
+    dia = await _dia(client, mundo, mundo.ca)
+    assert dia["micros"] == {
+        "fiberG": 14.8,
+        "calciumMg": 56.0,
+        "ironMg": 5.9,
+        "vitaminCMg": 2.0,
+        "sodiumMg": 4.0,
+        "mealsWithData": 1,
+    }

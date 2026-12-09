@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.db.session import build_engine, build_sessionmaker
 from app.models import Food, FoodSource
-from app.models.nutrition import normalize_name
+from app.models.nutrition import MICROS, normalize_name
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "foods_ca.csv"
 
@@ -44,6 +44,8 @@ class FoodSeed:
     carbs_g: float
     fat_g: float
     portions: tuple[tuple[str, float], ...]
+    #: Vacío en el CSV = None (sin dato).
+    micros: dict[str, float | None]
 
 
 def _portions(raw: str) -> tuple[tuple[str, float], ...]:
@@ -67,6 +69,7 @@ def load_csv(path: Path = DATA) -> list[FoodSeed]:
                 carbs_g=float(r["carbs_g"]),
                 fat_g=float(r["fat_g"]),
                 portions=_portions(r["portions"]),
+                micros={k: float(r[k]) if r[k] else None for k in MICROS},
             )
             for r in rows
         ]
@@ -98,6 +101,8 @@ async def seed_session(session: AsyncSession) -> tuple[int, int]:
         row.protein_g = item.protein_g
         row.carbs_g = item.carbs_g
         row.fat_g = item.fat_g
+        for key, value in item.micros.items():
+            setattr(row, key, value)
         # Las porciones que un coach agrego a mano se conservan: la semilla
         # solo pone las suyas si la fila no tiene ninguna.
         if not row.portions:

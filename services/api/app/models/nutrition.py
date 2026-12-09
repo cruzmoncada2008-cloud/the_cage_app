@@ -172,6 +172,12 @@ class Food(Base, TimestampMixin):
     protein_g: Mapped[float] = mapped_column(Float, nullable=False)
     carbs_g: Mapped[float] = mapped_column(Float, nullable=False)
     fat_g: Mapped[float] = mapped_column(Float, nullable=False)
+    #: Micronutrientes. None = sin dato (no es lo mismo que 0).
+    fiber_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    calcium_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    iron_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    vitamin_c_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sodium_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
     #: `[{"label": "1 taza", "grams": 180}, ...]`
     portions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -206,6 +212,12 @@ class MealEntry(Base, TimestampMixin):
     protein_g: Mapped[float] = mapped_column(Float, nullable=False)
     carbs_g: Mapped[float] = mapped_column(Float, nullable=False)
     fat_g: Mapped[float] = mapped_column(Float, nullable=False)
+    #: Micronutrientes. None = sin dato (no es lo mismo que 0).
+    fiber_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    calcium_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    iron_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    vitamin_c_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sodium_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     athlete: Mapped[User] = relationship()
@@ -267,3 +279,7 @@ class FastingSession(Base, TimestampMixin):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     goal_hours: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+#: Los micronutrientes que se guardan, igual en `Food` (por 100 g) y en `MealEntry`.
+MICROS = ("fiber_g", "calcium_mg", "iron_mg", "vitamin_c_mg", "sodium_mg")
