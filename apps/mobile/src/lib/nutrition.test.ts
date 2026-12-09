@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   type LocalMeal,
+  datePartsToIso,
+  isoToDateParts,
   localDay,
   mealMacros,
   mergeDay,
@@ -9,6 +11,7 @@ import {
   pendingMealIds,
   portionsToText,
   shiftDay,
+  stepGrams,
   sumMacros,
   textToPortions,
   viewDay,
@@ -147,5 +150,36 @@ describe('parsePer100', () => {
     expect(parsePer100({ kcal: '', proteinG: '2', carbsG: '28', fatG: '0' })).toBeNull();
     expect(parsePer100({ kcal: '130', proteinG: 'x', carbsG: '28', fatG: '0' })).toBeNull();
     expect(parsePer100({ kcal: '-1', proteinG: '2', carbsG: '28', fatG: '0' })).toBeNull();
+  });
+});
+
+describe('stepGrams', () => {
+  it('avanza de a 10 g y redondea al múltiplo de 5 más cercano', () => {
+    expect(stepGrams(160, 10)).toBe(170);
+    expect(stepGrams(163, -10)).toBe(155);
+  });
+
+  it('no baja de 5 ni pasa de 5000', () => {
+    expect(stepGrams(5, -10)).toBe(5);
+    expect(stepGrams(4995, 10)).toBe(5000);
+  });
+});
+
+describe('datePartsToIso', () => {
+  it('arma YYYY-MM-DD con ceros', () => {
+    expect(datePartsToIso('5', '6', '1996')).toBe('1996-06-05');
+  });
+
+  it('rechaza fechas que no existen o incompletas', () => {
+    expect(datePartsToIso('31', '2', '1996')).toBeNull();
+    expect(datePartsToIso('29', '2', '2023')).toBeNull();
+    expect(datePartsToIso('29', '2', '2024')).toBe('2024-02-29');
+    expect(datePartsToIso('', '6', '1996')).toBeNull();
+    expect(datePartsToIso('5', '6', '96')).toBeNull();
+  });
+
+  it('isoToDateParts es la vuelta', () => {
+    expect(isoToDateParts('1996-06-05')).toEqual({ day: '5', month: '6', year: '1996' });
+    expect(isoToDateParts(null)).toEqual({ day: '', month: '', year: '' });
   });
 });

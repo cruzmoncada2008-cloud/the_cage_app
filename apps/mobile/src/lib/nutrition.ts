@@ -174,3 +174,27 @@ export function parsePer100(fields: Record<keyof Macros, string>): Macros | null
   }
   return out;
 }
+
+/** El −/+ de gramos: pasos de `delta`, siempre en múltiplos de 5, entre 5 y 5000. */
+export function stepGrams(grams: number, delta: number): number {
+  const next = Math.round((grams + delta) / 5) * 5;
+  return Math.min(5000, Math.max(5, next));
+}
+
+/**
+ * Día, mes y año escritos por separado → YYYY-MM-DD. null si la fecha no
+ * existe (31 de febrero) o falta algo: así no hay formato que equivocar.
+ */
+export function datePartsToIso(day: string, month: string, year: string): string | null {
+  if (!/^\d{1,2}$/.test(day) || !/^\d{1,2}$/.test(month) || !/^\d{4}$/.test(year)) return null;
+  const [d, m, y] = [Number(day), Number(month), Number(year)];
+  const date = new Date(y, m - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
+  return localDay(date);
+}
+
+export function isoToDateParts(iso: string | null): { day: string; month: string; year: string } {
+  if (!iso) return { day: '', month: '', year: '' };
+  const [y, m, d] = iso.split('-');
+  return { day: String(Number(d)), month: String(Number(m)), year: y ?? '' };
+}

@@ -47,6 +47,17 @@ interface MealRow {
 
 const FOODS_SINCE = 'foods_since';
 
+const toFood = (r: FoodRow): LocalFood => ({
+  id: r.id,
+  name: r.name,
+  source: r.source,
+  kcal: r.kcal,
+  proteinG: r.protein_g,
+  carbsG: r.carbs_g,
+  fatG: r.fat_g,
+  portions: JSON.parse(r.portions) as PortionIO[],
+});
+
 // ── Catálogo ────────────────────────────────────────────────────────────────
 
 /** Aplica una sincronización: upsert de lo que llegó, borrado de lo borrado. */
@@ -94,16 +105,7 @@ export async function searchFoods(query: string, limit = 30): Promise<LocalFood[
     `${term}%`,
     limit,
   );
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    source: r.source,
-    kcal: r.kcal,
-    proteinG: r.protein_g,
-    carbsG: r.carbs_g,
-    fatG: r.fat_g,
-    portions: JSON.parse(r.portions) as PortionIO[],
-  }));
+  return rows.map(toFood);
 }
 
 export async function getFoodsSince(): Promise<string | null> {
@@ -176,4 +178,21 @@ export async function replaceDay(day: string, rows: LocalMeal[]): Promise<void> 
     await db.runAsync('DELETE FROM meal_entries WHERE eaten_on = ?', day);
     for (const m of rows) await insertMeal(m);
   });
+}
+
+/**
+ * Lo último que comió el atleta, sin repetir: para volver a apuntarlo en dos
+ * toques. Solo alimentos que siguen en el catálogo (uno borrado no se ofrece).
+ */
+export async function recentFoods(limit = 8): Promise<LocalFood[]> {
+  const db = await openDb();
+  const rows = await db.getAllAsync<FoodRow>(
+    `SELECT f.id, f.name, f.source, f.kcal, f.protein_g, f.carbs_g, f.fat_g, f.portions
+     FROM (SELECT food_id, MAX(rowid) AS last FROM meal_entries GROUP BY food_id) r
+     JOIN foods f ON f.id = r.food_id
+     ORDER BY r.last DESC
+     LIMIT ?`,
+    limit,
+  );
+  return rows.map(toFood);
 }
