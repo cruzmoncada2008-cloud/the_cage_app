@@ -12,6 +12,8 @@ import { useEffect, useState } from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
+import { Ionicons } from '@expo/vector-icons';
+
 import { Chip } from '@/components/Chip';
 import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
@@ -27,7 +29,8 @@ const MEAL_LABEL: Record<MealSlot, string> = {
   merienda: 'la merienda',
 };
 
-const LIST_MAX = Dimensions.get('window').height * 0.45;
+// Con el teclado abierto, una lista más alta empuja la hoja hasta debajo del reloj.
+const LIST_MAX = Dimensions.get('window').height * 0.28;
 
 interface Props {
   /** null = cerrada. */
@@ -149,8 +152,16 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
                           accessibilityRole="button"
                           style={({ pressed }) => [styles.result, pressed && styles.pressed]}
                         >
-                          <Text style={styles.resultName}>{f.name}</Text>
-                          <Text style={styles.help}>{f.kcal} kcal / 100 g</Text>
+                          <View style={styles.iconChip}>
+                            <Ionicons name="restaurant-outline" size={16} color={color.accent} />
+                          </View>
+                          <Text style={styles.resultName} numberOfLines={2}>
+                            {f.name}
+                          </Text>
+                          <View style={styles.resultKcal}>
+                            <Text style={styles.resultKcalValue}>{f.kcal}</Text>
+                            <Text style={styles.help}>kcal/100 g</Text>
+                          </View>
                         </Pressable>
                       ))}
                     </ScrollView>
@@ -266,11 +277,24 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
   },
   result: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
     paddingVertical: space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: color.border,
   },
-  resultName: { color: color.text, fontSize: 15 },
+  resultName: { color: color.text, fontSize: 15, flex: 1 },
+  resultKcal: { alignItems: 'flex-end' },
+  resultKcalValue: { color: color.text, fontSize: 15, fontWeight: '700' },
+  iconChip: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: palette.n900,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressed: { backgroundColor: color.rowHighlight },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg },
   stepBtn: {

@@ -3,6 +3,9 @@
  *
  * El coach pauta la fase y, si quiere, fija las metas a mano; ve el diario de
  * la última semana día por día. Trabaja con señal: aquí no hay cola.
+ *
+ * Mismo lenguaje que la pestaña Comida del atleta (referencia:
+ * OpenNutriTracker): el resumen de hoy con su anillo, y filas con icono.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -23,12 +26,14 @@ import type {
   NutritionPlanOut,
   WeightOut,
 } from '@/api/types';
-import { Chip } from '@/components/Chip';
+import { Ionicons } from '@expo/vector-icons';
 import { localDay, shiftDay } from '@/lib/nutrition';
 import { useRemote } from '@/lib/remote';
 import { color, palette, radius, space, type } from '@/theme/tokens';
 
+import { DaySummary } from './DaySummary';
 import { FoodEditor } from './FoodEditor';
+import { Segmented } from './Segmented';
 
 const PHASES: { value: NutritionPhase; label: string }[] = [
   { value: 'mantener', label: 'Mantener' },
@@ -83,6 +88,9 @@ export function NutritionPanel({ athleteId }: { athleteId: string }) {
       {remote.data ? (
         <>
           <BodyLine body={remote.data.body} weight={remote.data.weight} />
+          {remote.data.days[0]?.targets ? (
+            <DaySummary totals={remote.data.days[0].totals} targets={remote.data.days[0].targets} forCoach />
+          ) : null}
           <PlanEditor athleteId={athleteId} plan={remote.data.plan} onSaved={remote.reload} />
           <Week days={remote.data.days} />
         </>
@@ -143,16 +151,12 @@ function PlanEditor({
 
   return (
     <View style={styles.block}>
-      <View style={styles.row}>
-        {PHASES.map((p) => (
-          <Chip
-            key={p.value}
-            label={p.label}
-            active={draft.phase === p.value}
-            onPress={() => setDraft((d) => ({ ...d, phase: p.value }))}
-          />
-        ))}
-      </View>
+      <Segmented
+        label="Fase"
+        options={PHASES}
+        value={draft.phase}
+        onChange={(phase) => setDraft((d) => ({ ...d, phase }))}
+      />
       <Text style={styles.help}>Vacío = lo calcula la app. Lo que escribas manda.</Text>
       <View style={styles.tableHead}>
         <Text style={[styles.cellLabel, styles.th]} />
@@ -201,8 +205,17 @@ function Week({ days }: { days: NutritionDayOut[] }) {
             accessibilityRole="button"
             style={({ pressed }) => [styles.dayRow, pressed && styles.pressed]}
           >
-            <Text style={styles.dayDate}>{d.day}</Text>
-            <Text style={styles.dayKind}>{d.trainingDay ? 'Entreno' : 'Descanso'}</Text>
+            <View style={styles.iconChip}>
+              <Ionicons
+                name={d.trainingDay ? 'barbell-outline' : 'moon-outline'}
+                size={16}
+                color={d.trainingDay ? color.accent : color.textMuted}
+              />
+            </View>
+            <View style={styles.dayText}>
+              <Text style={styles.dayDate}>{d.day}</Text>
+              <Text style={styles.dayKind}>{d.trainingDay ? 'Entreno' : 'Descanso'}</Text>
+            </View>
             <Text style={styles.dayNums}>
               {Math.round(d.totals.kcal)}
               {d.targets ? `/${d.targets.kcal}` : ''} kcal · {Math.round(d.totals.proteinG)}
@@ -266,8 +279,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: color.border,
   },
-  dayDate: { ...type.meta, color: color.text, width: 88 },
-  dayKind: { ...type.meta, color: color.textMuted, width: 70 },
+  iconChip: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: palette.n900,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayText: { gap: 2 },
+  dayDate: { ...type.meta, color: color.text },
+  dayKind: { ...type.meta, color: color.textMuted },
   dayNums: { ...type.meta, color: color.text, flex: 1, textAlign: 'right' },
   pressed: { backgroundColor: color.rowHighlight },
 });

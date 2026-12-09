@@ -249,3 +249,17 @@ export function rulerValue(i: number, min: number, step: number): number {
 export function rulerIndex(value: number, min: number, step: number, count: number): number {
   return Math.min(count - 1, Math.max(0, Math.round((value - min) / step)));
 }
+
+/**
+ * Giro de cada mitad del anillo de calorías para un avance `p` (0–1).
+ *
+ * El anillo son dos semicírculos, cada uno dentro de una mitad recortada: el
+ * arco pintado de cada uno cubre [r − 45°, r + 135°] (bordes superior y
+ * derecho). La mitad derecha deja ver [0°, 180°] y la izquierda [180°, 360°],
+ * así que girando cada uno hasta que su arco termine en θ se ve justo [0, θ].
+ */
+export function ringRotations(p: number): { right: number; left: number } {
+  'worklet';
+  const theta = Math.min(1, Math.max(0, p)) * 360;
+  return { right: Math.min(theta, 180) - 135, left: Math.max(theta, 180) - 135 };
+}

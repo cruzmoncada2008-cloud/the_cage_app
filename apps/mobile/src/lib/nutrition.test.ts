@@ -12,6 +12,7 @@ import {
   normalizeName,
   parsePer100,
   pendingMealIds,
+  ringRotations,
   rulerIndex,
   rulerValue,
   portionsToText,
@@ -242,5 +243,27 @@ describe('regla: rulerValue y rulerIndex', () => {
     expect(rulerIndex(80.6, 20, 0.5, 761)).toBe(121);
     expect(rulerIndex(5, 20, 0.5, 761)).toBe(0);
     expect(rulerIndex(999, 20, 0.5, 761)).toBe(760);
+  });
+});
+
+describe('ringRotations', () => {
+  // Cada mitad lleva un semicírculo cuyo arco pintado cubre [r − 45°, r + 135°];
+  // la mitad derecha deja ver [0°, 180°] y la izquierda [180°, 360°].
+  it('vacío: los dos arcos quedan escondidos fuera de su mitad', () => {
+    expect(ringRotations(0)).toEqual({ right: -135, left: 45 });
+  });
+
+  it('a la mitad: la derecha llena, la izquierda todavía escondida', () => {
+    expect(ringRotations(0.5)).toEqual({ right: 45, left: 45 });
+  });
+
+  it('tres cuartos y lleno', () => {
+    expect(ringRotations(0.75)).toEqual({ right: 45, left: 135 });
+    expect(ringRotations(1)).toEqual({ right: 45, left: 225 });
+  });
+
+  it('fuera de rango se recorta: pasarse de la meta no da otra vuelta', () => {
+    expect(ringRotations(1.6)).toEqual(ringRotations(1));
+    expect(ringRotations(-1)).toEqual(ringRotations(0));
   });
 });
