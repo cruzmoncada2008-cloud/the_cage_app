@@ -15,7 +15,8 @@
  *   accionar.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 
 import { ApiError } from '@/api/client';
 import { handlePaymentRequired } from '@/stores/auth';
@@ -40,6 +41,17 @@ export function useRemote<T>(
   const [tick, setTick] = useState(0);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
+
+  // Las pestañas no se desmontan: sin esto, una pantalla enseña lo que había
+  // la primera vez que se abrió (p. ej. el bloque anterior después de que
+  // arrancara el siguiente). Al volver a ella se pide de nuevo.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) reload();
+      seen.current = true;
+    }, [reload]),
+  );
 
   useEffect(() => {
     let stale = false;
