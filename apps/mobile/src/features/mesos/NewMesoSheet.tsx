@@ -963,7 +963,7 @@ function WeekPlanGrid({
                 hitSlop={6}
                 style={styles.weekLabelBox}
               >
-                <Text style={styles.backoffTag}>B-O</Text>
+                <Text style={styles.backoffTag}>BACK</Text>
                 <Ionicons name="close" size={11} color={color.accent} />
               </Pressable>
               <View style={styles.weekCol}>

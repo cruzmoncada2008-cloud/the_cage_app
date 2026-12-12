@@ -59,7 +59,7 @@ interface Props {
   isNext: boolean;
   /** Solo cuando el ejercicio lleva back-off: distingue el top de los back-offs. */
   kind?: 'top' | 'backoff';
-  /** Etiqueta de la técnica del set (RP, DROP, MYO). Gana a la de TOP/B-O. */
+  /** Etiqueta de la técnica del set (RP, DROP, MYO). Gana a la de TOP/BACK. */
   techniqueTag?: string;
   /** Los pesos de las bajadas de un drop set, ya formateados: "→ 42,5 → 32,5". */
   chain?: string;
@@ -237,7 +237,7 @@ export const SetRow = memo(function SetRow({
               {techniqueTag !== undefined ? (
                 <Text style={[styles.kind, styles.kindTech]}>{techniqueTag}</Text>
               ) : kind !== undefined ? (
-                <Text style={styles.kind}>{kind === 'top' ? 'TOP' : 'B-O'}</Text>
+                <Text style={styles.kind}>{kind === 'top' ? 'TOP' : 'BACK'}</Text>
               ) : null}
               {done && loggedLoadNote !== null ? (
                 <Text style={[styles.loadNote, styles.valueDone]} numberOfLines={2}>
