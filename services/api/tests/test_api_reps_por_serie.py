@@ -63,6 +63,8 @@ async def test_sin_peso_cada_serie_lleva_su_rango(client: AsyncClient, mundo: di
 
     ex = (await _sesion(client, mundo, meso["id"])).json()["exercises"][0]
     assert [(s["repLo"], s["repHi"]) for s in ex["sets"]] == [(6, 6), (6, 6), (8, 8), (10, 10)]
+    # Un accesorio no lleva top set ni back-offs: solo el rango de cada serie.
+    assert [s["backoff"] for s in ex["sets"]] == [False] * 4
 
     grid = (
         await client.get(f"/api/v1/mesocycles/{meso['id']}/plan", headers=mundo["ca"])
@@ -111,3 +113,16 @@ async def test_rechaza_una_serie_con_el_tope_bajo_el_suelo(
     meso = (await _crear_meso(client, mundo, [_accesorio(mundo)])).json()
     r = await _pautar(client, mundo, meso, setReps=[[8, 6]])
     assert r.status_code == 422
+
+
+def test_en_un_basico_las_series_de_mas_reps_son_back_offs() -> None:
+    from app.api.v1.sessions import _scheme_range
+
+    esquema = [(3, 3), (6, 6), (6, 6), (6, 6)]
+    assert [_scheme_range(esquema, i, basico=True)["backoff"] for i in range(4)] == [
+        False,
+        True,
+        True,
+        True,
+    ]
+    assert not any(_scheme_range(esquema, i)["backoff"] for i in range(4))

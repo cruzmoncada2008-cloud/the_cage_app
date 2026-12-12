@@ -205,7 +205,7 @@ export const SessionExerciseCard = memo(function SessionExerciseCard({
               loggedLoadNote={s.loggedLoadNote}
               done={s.done}
               isNext={nextPendingIndex === s.index && !(isTech && techniqueOpen)}
-              kind={exercise.backoffSets == null ? undefined : s.backoff ? 'backoff' : 'top'}
+              kind={!sets.some((x) => x.backoff) ? undefined : s.backoff ? 'backoff' : 'top'}
               techniqueTag={isTech ? techniqueTag(plan.technique) : undefined}
               chain={isTech && drops !== null ? `→ ${drops.slice(1).map((w) => formatNumber(w, unit)).join(' → ')}` : undefined}
               // Marcar el set con técnica abre sus partes; desmarcarlo es como cualquier otro.

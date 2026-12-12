@@ -42,7 +42,7 @@ import { GenerateSessionSheet } from '@/features/workout/GenerateSessionSheet';
 import { type HistoryTarget, HistorySheet } from '@/features/workout/HistorySheet';
 import { nextUpText } from '@/lib/days';
 import { muscleLabel } from '@/lib/muscles';
-import { repsLabel } from '@/lib/prescription';
+import { repsLabel, setLabel } from '@/lib/prescription';
 import { joinParts, techniqueOf } from '@/lib/technique';
 import { warmupSets } from '@/lib/warmup';
 import { type SessionSummary, formatMinutes, sessionSummary } from '@/lib/summary';
@@ -350,7 +350,7 @@ export default function WorkoutScreen() {
     return {
       exercise: row.exercise,
       set,
-      setCount: row.sets.length,
+      setLabel: setLabel(row.sets, set.index),
       // El último set con técnica no se marca de un toque: abre sus partes.
       technique:
         techniqueOf(row.exercise) !== null &&
@@ -458,7 +458,7 @@ export default function WorkoutScreen() {
         <FocusSet
           exerciseName={focus.exercise.name}
           setNumber={focus.set.index + 1}
-          setCount={focus.setCount}
+          setLabel={focus.setLabel}
           unit={unit}
           targetWeightKg={focus.set.targetWeightKg}
           targetReps={focus.set.targetReps}

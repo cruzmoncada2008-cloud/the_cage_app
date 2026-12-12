@@ -43,7 +43,7 @@ from app.api.dto import (
     SetLogBatch,
     SyncResult,
 )
-from app.domain.schemas import Feedback, LastPerformance
+from app.domain.schemas import Feedback, LastPerformance, MuscleGroup
 from app.models import (
     ExerciseFeedback,
     Mesocycle,
@@ -422,6 +422,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
         )
         mex = mex_found.scalar_one()
         scheme = set_reps_for(mex, ts.week_number)
+        basico = mex.catalog.muscle == MuscleGroup.BASICOS.value
 
         if se.planned_load_kg is None:
             # Se congelo sin ningun peso: no hay motor que ejecutar ni
@@ -451,7 +452,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
                     policy_version=se.policy_version,
                     why=se.why,
                     exercise=None,
-                    sets=_blank_sets(se, scheme) + _backoff_out(se),
+                    sets=_blank_sets(se, scheme, basico) + _backoff_out(se),
                 )
             )
             continue
@@ -515,7 +516,7 @@ async def _render(session: SessionDep, session_id: uuid.UUID) -> SessionOut:
                         logged_load_note=logs[s.index].load_note if s.index in logs else None,
                         skip_reason=logs[s.index].skip_reason if s.index in logs else None,
                         logged_at=logs[s.index].logged_at if s.index in logs else None,
-                        **_scheme_range(scheme, s.index),
+                        **_scheme_range(scheme, s.index, basico),
                     )
                     for s in planned
                 ]
@@ -578,16 +579,23 @@ def _backoff_out(se: SessionExercise) -> list[PlannedSetOut]:
     return out
 
 
-def _scheme_range(scheme: list[tuple[int, int]] | None, index: int) -> dict:
-    """El rango de esa serie si el coach pauto reps por serie; si no, nada."""
+def _scheme_range(
+    scheme: list[tuple[int, int]] | None, index: int, basico: bool = False
+) -> dict:
+    """El rango de esa serie si el coach pauto reps por serie; si no, nada.
+
+    En un basico, una primera serie con menos reps que las de detras es un top
+    set (la mas pesada) y las de detras son back-offs (menos peso, mas reps):
+    3·6·6·6. Los accesorios no: ahi solo es un rango por serie.
+    """
     if scheme is None or index >= len(scheme):
         return {}
     lo, hi = scheme[index]
-    return {"rep_lo": lo, "rep_hi": hi}
+    return {"rep_lo": lo, "rep_hi": hi, "backoff": basico and index > 0 and scheme[0][0] < lo}
 
 
 def _blank_sets(
-    se: SessionExercise, scheme: list[tuple[int, int]] | None = None
+    se: SessionExercise, scheme: list[tuple[int, int]] | None = None, basico: bool = False
 ) -> list[PlannedSetOut]:
     """Las series de un ejercicio sin ningun peso, con lo ya registrado."""
     by_index = {log.idx: log for log in _top_logs(se)}
@@ -610,7 +618,7 @@ def _blank_sets(
                 done=bool(log.done) if log is not None else False,
                 skip_reason=log.skip_reason if log is not None else None,
                 logged_at=log.logged_at if log is not None else None,
-                **_scheme_range(scheme, i),
+                **_scheme_range(scheme, i, basico),
             )
         )
     return out

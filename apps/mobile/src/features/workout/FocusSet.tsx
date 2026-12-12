@@ -18,7 +18,8 @@ import { color, condensed, radius, space } from '@/theme/tokens';
 interface Props {
   exerciseName: string;
   setNumber: number;
-  setCount: number;
+  /** "Set 2 de 4", "Top set", "Back-off 1 de 3". */
+  setLabel: string;
   unit: Unit;
   /** null cuando el ejercicio no tiene peso todavía: el atleta registra el suyo. */
   targetWeightKg: number | null;
@@ -45,7 +46,7 @@ interface Props {
 export function FocusSet({
   exerciseName,
   setNumber,
-  setCount,
+  setLabel,
   unit,
   targetWeightKg,
   targetReps,
@@ -142,7 +143,7 @@ export function FocusSet({
           {exerciseName}
         </Text>
         <Text style={styles.setN}>
-          Set {setNumber} de {setCount}
+          {setLabel}
         </Text>
       </View>
 
