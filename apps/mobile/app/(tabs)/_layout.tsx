@@ -17,6 +17,9 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      // "Atrás" vuelve a la pestaña anterior. Por defecto iba a la primera
+      // declarada, `clients`, y el atleta acababa en una pantalla de coach.
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         // Activa en hueso con la marca roja encima, como el set activo.
