@@ -202,7 +202,10 @@ CATALOG: tuple[Seed, ...] = (
     Seed("Meadow row", "BACK", "Barra", 8, 12, 2, BARRA),
     Seed("Remo pendlay", "BACK", "Barra", 5, 8, 2, BARRA),
     Seed("Remo unilateral en polea", "BACK", "Cable", 10, 15, 1, CABLE),
-    Seed("Farmer carry con mancuernas", "BACK", "Mancuernas", 1, 3, 2, MANCUERNA),
+    # Cuenta como core: es el ejercicio de core del dia de pierna del programa
+    # de press banca. Las otras variantes siguen en espalda.
+    Seed("Farmer carry con mancuernas", "ABS", "Mancuernas", 1, 3, 2, MANCUERNA),
+
     Seed("Farmer carry con barra hexagonal", "BACK", "Barra hexagonal", 1, 3, 2, BARRA),
     Seed("Farmer carry con kettlebell", "BACK", "Kettlebell", 1, 3, 2, KETTLEBELL),
     Seed("Farmer carry unilateral", "BACK", "Mancuernas", 1, 3, 2, MANCUERNA),
