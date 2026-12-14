@@ -323,6 +323,7 @@ CATALOG: tuple[Seed, ...] = (
     Seed("Peso muerto competicion", "BASICOS", "Barra", 1, 5, 2, BARRA),
     Seed("Press paralimpico 3ct", "BASICOS", "Barra", 3, 6, 2, BARRA),
     Seed("Hex press", "CHEST", "Mancuernas", 10, 15, 2, MANCUERNA),
+    Seed("Press de pecho en polea sentado", "CHEST", "Cable", 10, 15, 1, CABLE),
     Seed("Press banca unilateral con mancuerna", "CHEST", "Mancuernas", 8, 12, 2, MANCUERNA),
     Seed("Extension de codo unilateral en polea", "TRICEPS", "Cable", 10, 15, 1, CABLE),
     Seed("Split squat con barra", "QUADS", "Barra", 8, 12, 2, BARRA),
