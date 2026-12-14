@@ -32,10 +32,14 @@ import type {
   AthleteSummaryOut,
   SessionStatus,
 } from '@/api/types';
+import Animated from 'react-native-reanimated';
+
+import { PressScale } from '@/components/PressScale';
 import { Screen } from '@/components/Screen';
 import { NutritionPanel } from '@/features/nutrition/NutritionPanel';
 import { ProgressPanel } from '@/features/progress/ProgressPanel';
 import { RecordsPanel } from '@/features/records/RecordsPanel';
+import { CARD_IN } from '@/lib/motion';
 import { useRemote } from '@/lib/remote';
 import { color, palette, radius, space } from '@/theme/tokens';
 
@@ -153,12 +157,12 @@ function ClientList({ onOpen }: { onOpen: (id: string) => void }) {
         {list.map((c) => {
           const alert = c.alertCount > 0;
           return (
-            <Pressable
+            <PressScale
               key={c.athlete.id}
               onPress={() => onOpen(c.athlete.id)}
               accessibilityRole="button"
               accessibilityLabel={`Abrir ${c.athlete.displayName}`}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              style={styles.row}
             >
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>
@@ -195,7 +199,8 @@ function ClientList({ onOpen }: { onOpen: (id: string) => void }) {
                 </Text>
                 <Text style={styles.adherenceLabel}>adherencia</Text>
               </View>
-            </Pressable>
+            </PressScale>
+
           );
         })}
       </ScrollView>
@@ -427,7 +432,7 @@ function Failure({
   onRetry: () => void;
 }) {
   return (
-    <View style={styles.center}>
+    <Animated.View entering={CARD_IN} style={styles.center}>
       <Ionicons
         name={offline ? 'cloud-offline-outline' : 'alert-circle-outline'}
         size={28}
@@ -448,18 +453,20 @@ function Failure({
       >
         <Text style={styles.secondaryText}>Reintentar</Text>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
+
 function Empty({ title, body }: { title: string; body: string }) {
   return (
-    <View style={styles.center}>
+    <Animated.View entering={CARD_IN} style={styles.center}>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyBody}>{body}</Text>
-    </View>
+    </Animated.View>
   );
 }
+
 
 function pillFor(status: SessionStatus): { bg: string; fg: string } {
   switch (status) {

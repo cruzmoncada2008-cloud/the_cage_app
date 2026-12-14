@@ -7,9 +7,11 @@
 
 import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { listWeights, nutritionTrend } from '@/api/endpoints';
 import type { TrendWeekOut, WeightOut } from '@/api/types';
+import { barIn } from '@/lib/motion';
 import { localDay } from '@/lib/nutrition';
 import { useRemote } from '@/lib/remote';
 import { color, palette, radius, space } from '@/theme/tokens';
@@ -97,7 +99,8 @@ function Chart({
       <View style={styles.bars}>
         {values.map((v, i) => (
           <View key={`${labels[i]}-${i}`} style={styles.col}>
-            <View
+            <Animated.View
+              entering={barIn(i)}
               style={[
                 styles.bar,
                 i === values.length - 1 && styles.barLast,
@@ -126,7 +129,8 @@ const styles = StyleSheet.create({
   value: { color: color.accent, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: HEIGHT + 16 },
   col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 2 },
-  bar: { width: '70%', borderRadius: 3, backgroundColor: palette.n800 },
+  bar: { width: '70%', borderRadius: 3, backgroundColor: palette.n800, transformOrigin: 'bottom' },
+
   barLast: { backgroundColor: color.accent },
   label: { color: color.textMuted, fontSize: 9, fontVariant: ['tabular-nums'] },
   help: { color: color.textMuted, fontSize: 13 },

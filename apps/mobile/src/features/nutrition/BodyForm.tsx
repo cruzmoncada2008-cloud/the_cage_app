@@ -13,21 +13,14 @@
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { ApiError } from '@/api/client';
 import { putBody } from '@/api/endpoints';
 import type { ActivityLevel, BodyOut, Sex } from '@/api/types';
 import { PressScale } from '@/components/PressScale';
 import { newClientId } from '@/db';
-import { EASE_OUT, SWAP_IN, haptic } from '@/lib/motion';
+import { HELP_IN, SWAP_IN, haptic, stagger, useShake } from '@/lib/motion';
 import { datePartsToIso, isoToDateParts, localDay, stepValue } from '@/lib/nutrition';
 import { useSync } from '@/stores/sync';
 import { enqueueWeight } from '@/sync/queue';
@@ -47,21 +40,8 @@ const ACTIVITY: { value: ActivityLevel; label: string; help: string }[] = [
   { value: 'muy_activo', label: 'Muy activo', help: 'Trabajo físico pesado' },
 ];
 
-/** El mensaje de ayuda cambia con un fundido corto: explica el cambio de opción. */
-const HELP_IN = FadeIn.duration(150);
 /** Cuánto espera el "✓ Guardado" antes de volver al día. */
 const SAVED_HOLD_MS = 700;
-
-/** El "tiembla" de un bloque con algo mal: corto y sin rebote al final. */
-function useShake() {
-  const x = useSharedValue(0);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
-  const shake = () => {
-    haptic.error();
-    x.set(withSequence(...[10, -9, 7, -5, 3, 0].map((v) => withTiming(v, { duration: 45, easing: EASE_OUT }))));
-  };
-  return [style, shake] as const;
-}
 
 const num = (s: string) => Number(s.replace(',', '.'));
 
@@ -236,7 +216,7 @@ function Field({
   shake: ReturnType<typeof useShake>[0];
   children: ReactNode;
 }) {
-  const entering = useMemo(() => FadeInDown.duration(250).delay(index * 50).easing(EASE_OUT), [index]);
+  const entering = useMemo(() => stagger(index), [index]);
   return (
     <Animated.View entering={entering}>
       <Animated.View style={[styles.field, shake]}>

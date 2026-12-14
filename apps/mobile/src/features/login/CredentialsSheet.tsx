@@ -24,7 +24,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Reanimated from 'react-native-reanimated';
 
+import { HELP_IN, useShake } from '@/lib/motion';
 import type { Role } from '@/stores/app';
 import { useAuth } from '@/stores/auth';
 import { PasswordInput } from '@/components/PasswordInput';
@@ -59,6 +61,9 @@ export function CredentialsSheet({
   const passwordRef = useRef<TextInput>(null);
 
   const slide = useRef(new Animated.Value(0)).current;
+  // Credenciales malas: tiemblan los campos (no la hoja entera: es de borde a
+  // borde y se le verían los lados) y vibra, además del mensaje.
+  const [shakeStyle, shake] = useShake();
 
   useEffect(() => {
     if (role === null) return;
@@ -89,6 +94,7 @@ export function CredentialsSheet({
     if (!canSubmit || role === null) return;
     const user = await signIn(email, password, role);
     if (user !== null) onSuccess(role);
+    else shake();
   }
 
   return (
@@ -128,42 +134,44 @@ export function CredentialsSheet({
             <Text style={styles.title}>{ROLE_TITLE[role]}</Text>
           </View>
 
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="tu@email.com"
-            placeholderTextColor={color.textFaint}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            keyboardType="email-address"
-            returnKeyType="next"
-            editable={!busy}
-            onSubmitEditing={() => passwordRef.current?.focus()}
-            accessibilityLabel="Email"
-          />
+          <Reanimated.View style={[styles.fields, shakeStyle]}>
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="tu@email.com"
+              placeholderTextColor={color.textFaint}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
+              keyboardType="email-address"
+              returnKeyType="next"
+              editable={!busy}
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              accessibilityLabel="Email"
+            />
 
-          <PasswordInput
-            ref={passwordRef}
-            style={styles.input}
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Contraseña"
-            placeholderTextColor={color.textFaint}
-            autoCapitalize="none"
-            autoComplete="current-password"
-            returnKeyType="go"
-            editable={!busy}
-            onSubmitEditing={() => void submit()}
-            accessibilityLabel="Contraseña"
-          />
+            <PasswordInput
+              ref={passwordRef}
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Contraseña"
+              placeholderTextColor={color.textFaint}
+              autoCapitalize="none"
+              autoComplete="current-password"
+              returnKeyType="go"
+              editable={!busy}
+              onSubmitEditing={() => void submit()}
+              accessibilityLabel="Contraseña"
+            />
+          </Reanimated.View>
 
           {error !== null ? (
-            <View style={styles.error}>
+            <Reanimated.View key={error} entering={HELP_IN} style={styles.error}>
               <Ionicons name="alert-circle" size={15} color={color.accent} />
               <Text style={styles.errorText}>{error}</Text>
-            </View>
+            </Reanimated.View>
           ) : null}
 
           <Pressable
@@ -220,6 +228,8 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   header: { gap: 2, marginBottom: space.xs },
+  fields: { gap: space.md },
+
   eyebrow: { color: color.textFaint, fontSize: 12, letterSpacing: 0.2 },
   title: { color: color.text, fontSize: 22, fontWeight: '600', letterSpacing: 3 },
   input: {

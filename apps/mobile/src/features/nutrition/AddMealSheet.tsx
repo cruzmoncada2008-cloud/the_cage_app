@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -21,7 +21,7 @@ import { Chip } from '@/components/Chip';
 import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
 import { type LocalFood, applyFoods, findFoodByCode, recentFoods, searchFoods } from '@/db/nutrition';
-import { EASE_OUT, haptic } from '@/lib/motion';
+import { haptic, useShake } from '@/lib/motion';
 import { type MealSlot, isStoreCode, mealMacros, portionCount, stepGrams } from '@/lib/nutrition';
 
 import { BarcodeScanner } from './BarcodeScanner';
@@ -57,8 +57,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
   /** La porción con la que se cuenta (− / + de una en una); null = en gramos. */
   const [unit, setUnit] = useState<PortionIO | null>(null);
 
-  const shakeX = useSharedValue(0);
-  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
+  const [shakeStyle, shake] = useShake();
 
   // Al abrir: limpio, con los recientes frescos. Antes de pintar, para que la
   // hoja no se quede escondida un instante si el hilo de JS va cargado.
@@ -181,12 +180,7 @@ export function AddMealSheet({ slot, onSave, onClose }: Props) {
   const save = (close: CloseSheet) => {
     if (slot === null || picked === null) return;
     if (!valid) {
-      haptic.error();
-      shakeX.set(
-        withSequence(
-          ...[10, -9, 7, -5, 3, 0].map((v) => withTiming(v, { duration: 45, easing: EASE_OUT })),
-        ),
-      );
+      shake();
       return;
     }
     haptic.success();

@@ -24,10 +24,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated from 'react-native-reanimated';
 
 import { ApiError } from '@/api/client';
 import { createRecord, deleteRecord, listExercises, listRecords } from '@/api/endpoints';
 import type { ExerciseCatalogOut, OneRepMaxOut, OneRepMaxSource } from '@/api/types';
+import { CARD_IN, CARD_MOVE, HELP_IN, haptic, useShake } from '@/lib/motion';
 import { groupByMuscle } from '@/lib/muscles';
 import { useRemote } from '@/lib/remote';
 import { formatLoad } from '@/lib/units';
@@ -99,8 +101,10 @@ export function RecordsPanel({
         <Text style={styles.empty}>Sin marcas registradas todavía.</Text>
       ) : null}
 
+      {/* Una marca nueva entra con un fundido; al borrar una, las demás se
+          corren a cerrar el hueco. */}
       {list.map((r) => (
-        <View key={r.id} style={styles.row}>
+        <Animated.View key={r.id} entering={CARD_IN} layout={CARD_MOVE} style={styles.row}>
           <View style={styles.rowText}>
             <Text style={styles.name}>{r.exerciseName}</Text>
             <Text style={styles.meta}>
@@ -118,7 +122,7 @@ export function RecordsPanel({
               <Ionicons name="trash-outline" size={16} color={color.textMuted} />
             </Pressable>
           ) : null}
-        </View>
+        </Animated.View>
       ))}
 
       {adding ? (
@@ -168,16 +172,20 @@ function AddRecordSheet({
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Si algo está mal, la hoja tiembla (y vibra) además de decir qué falta.
+  const [shakeStyle, shake] = useShake();
 
   async function save() {
     if (exerciseId === null || busy) return;
     const value = Number(kg.trim().replace(',', '.'));
     if (!Number.isFinite(value) || value <= 0) {
       setError('Escribe un peso válido.');
+      shake();
       return;
     }
     if (achievedOn.trim().length === 0) {
       setError('Escribe la fecha del test (AAAA-MM-DD).');
+      shake();
       return;
     }
 
@@ -191,9 +199,11 @@ function AddRecordSheet({
         source,
         note: note.trim().length > 0 ? note.trim() : null,
       });
+      haptic.success();
       onSaved();
     } catch (e) {
       setError(errorText(e, 'No se pudo guardar.'));
+      shake();
     } finally {
       setBusy(false);
     }
@@ -205,7 +215,7 @@ function AddRecordSheet({
       <KeyboardAvoidingView style={styles.lift} behavior="padding">
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Cerrar" />
 
-        <View style={styles.sheet}>
+        <Animated.View style={[styles.sheet, shakeStyle]}>
           <View style={styles.sheetHead}>
             <Text style={styles.sheetTitle}>REGISTRAR MARCA</Text>
             <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10}>
@@ -299,7 +309,11 @@ function AddRecordSheet({
               accessibilityLabel="Nota"
             />
 
-            {error !== null ? <Text style={styles.error}>{error}</Text> : null}
+            {error !== null ? (
+              <Animated.Text key={error} entering={HELP_IN} style={styles.error}>
+                {error}
+              </Animated.Text>
+            ) : null}
           </ScrollView>
 
           <View style={styles.sheetFooter}>
@@ -320,8 +334,9 @@ function AddRecordSheet({
               )}
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
+
     </Modal>
   );
 }

@@ -13,7 +13,17 @@
  */
 
 import * as Haptics from 'expo-haptics';
-import { Easing, FadeInDown, Keyframe } from 'react-native-reanimated';
+import {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  Keyframe,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 /** Salida fuerte: para todo lo que entra o sale. Nunca `ease-in` en la UI. */
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -56,6 +66,47 @@ export const SUMMARY_IN = new Keyframe({
   100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: EASE_OUT },
 }).duration(300);
 
+/** Un texto que cambia (ayuda, error): fundido corto que explica el cambio. */
+export const HELP_IN = FadeIn.duration(150);
+
+/** Las hermanas se corren a cerrar el hueco de una que se fue (o abrir el de una nueva). */
+export const CARD_MOVE = LinearTransition.duration(200).easing(EASE_OUT);
+
+/** Secciones que entran escalonadas al abrir una pantalla que se abre de vez en cuando. */
+export const stagger = (i: number) => FadeInDown.duration(250).delay(i * 50).easing(EASE_OUT);
+
+/**
+ * Una barra de gráfica que crece desde su base la primera vez que se pinta
+ * (la barra lleva `transformOrigin` en su base: 'bottom' o 'left'). Escala, no
+ * ancho ni alto: eso re-maqueta la fila entera en cada frame. Con un pequeño
+ * escalonado, tope de 10 barras para que la última no tarde. Precalculadas: un
+ * builder dentro del render se reconstruye en cada render.
+ */
+function growKeyframes(axis: 'scaleX' | 'scaleY') {
+  return Array.from({ length: 11 }, (_, i) =>
+    new Keyframe({
+      0: { opacity: 0, transform: [axis === 'scaleY' ? { scaleY: 0 } : { scaleX: 0 }] },
+      100: { opacity: 1, transform: [axis === 'scaleY' ? { scaleY: 1 } : { scaleX: 1 }], easing: EASE_OUT },
+    })
+      .duration(300)
+      .delay(i * 20),
+  );
+}
+const BAR_IN_Y = growKeyframes('scaleY');
+const BAR_IN_X = growKeyframes('scaleX');
+/** Barra vertical (columna): crece hacia arriba. */
+export const barIn = (i: number) => BAR_IN_Y[Math.min(i, 10)];
+/** Barra horizontal (fila): crece hacia la derecha. */
+export const barInX = (i: number) => BAR_IN_X[Math.min(i, 10)];
+
+
+/** Un disco que se monta en la barra: entra desde la manga, 6 px, en 150 ms. */
+export const PLATE_IN = new Keyframe({
+  0: { opacity: 0, transform: [{ translateX: 6 }] },
+  100: { opacity: 1, transform: [{ translateX: 0 }], easing: EASE_OUT },
+}).duration(150);
+
+
 // ── Vibración ────────────────────────────────────────────────────────────────
 // Una por evento con sentido, en el mismo instante que lo visual y nunca como
 // único aviso: en muchos Android no se nota y mucha gente la tiene apagada.
@@ -74,3 +125,18 @@ export const haptic = {
   /** Falta algo para poder guardar. */
   error: () => safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
 };
+
+/**
+ * El "tiembla" de un bloque con algo mal: corto y sin rebote al final. Vibra
+ * con `haptic.error` en el mismo instante. Devuelve el estilo para el bloque y
+ * la función que lo dispara.
+ */
+export function useShake() {
+  const x = useSharedValue(0);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const shake = () => {
+    haptic.error();
+    x.set(withSequence(...[10, -9, 7, -5, 3, 0].map((v) => withTiming(v, { duration: 45, easing: EASE_OUT }))));
+  };
+  return [style, shake] as const;
+}

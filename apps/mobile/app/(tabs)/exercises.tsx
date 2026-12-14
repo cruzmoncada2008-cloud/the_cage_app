@@ -30,6 +30,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { listExercises } from '@/api/endpoints';
 import type { ExerciseCatalogOut } from '@/api/types';
 import { Chip } from '@/components/Chip';
+import { PressScale } from '@/components/PressScale';
 import { Screen } from '@/components/Screen';
 import { VariantSheet } from '@/features/catalog/VariantSheet';
 import { MUSCLE_ORDER, groupByMuscle, muscleLabel } from '@/lib/muscles';
@@ -164,13 +165,14 @@ export default function ExercisesScreen() {
           <Text style={styles.sectionTitle}>{section.title}</Text>
         )}
         renderItem={({ item }) => (
-          <Pressable
+          <PressScale
             disabled={!isCoach || item.muscle !== 'BASICOS'}
             onPress={() => setEditing(item)}
             accessibilityRole={isCoach && item.muscle === 'BASICOS' ? 'button' : undefined}
             accessibilityHint="Editar la variante"
-            style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+            style={styles.row}
           >
+
             <View style={styles.rowText}>
               <Text style={styles.name}>{item.name}</Text>
               <Text style={styles.meta}>
@@ -195,8 +197,9 @@ export default function ExercisesScreen() {
               <Text style={styles.specValue}>{item.targetRir}</Text>
               <Text style={styles.specLabel}>RIR</Text>
             </View>
-          </Pressable>
+          </PressScale>
         )}
+
       />
       {editing !== null ? (
         <VariantSheet

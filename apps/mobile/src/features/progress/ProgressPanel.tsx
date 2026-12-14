@@ -26,6 +26,7 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { getProgress } from "@/api/endpoints";
 import type {
@@ -33,6 +34,8 @@ import type {
   ProgressOut,
   WeekVolumeOut,
 } from "@/api/types";
+import { PressScale } from "@/components/PressScale";
+import { CARD_IN, HELP_IN, barIn, barInX } from "@/lib/motion";
 import { muscleLabel } from "@/lib/muscles";
 import { useRemote } from "@/lib/remote";
 import { type Unit, formatLoad, toDisplay } from "@/lib/units";
@@ -218,7 +221,7 @@ function Strength({
               {exercises.map((e) => {
                 const s = chipStyle(e.exerciseId === chosen.exerciseId);
                 return (
-                  <Pressable
+                  <PressScale
                     key={e.exerciseId}
                     onPress={() => setChosenId(e.exerciseId)}
                     accessibilityRole="button"
@@ -236,7 +239,7 @@ function Strength({
                     <Text style={[styles.chipText, { color: s.color }]}>
                       {e.name}
                     </Text>
-                  </Pressable>
+                  </PressScale>
                 );
               })}
             </View>
@@ -301,8 +304,10 @@ function StrengthChart({
       ? Math.round(((last.e1rmKg - first.e1rmKg) / first.e1rmKg) * 100)
       : 0;
 
+  // Cambiar de ejercicio monta una gráfica nueva (`key` por ejercicio): entra
+  // con el fundido de las tarjetas. Tocar un punto no la vuelve a montar.
   return (
-    <View>
+    <Animated.View entering={CARD_IN}>
       <View style={styles.hero}>
         <View>
           <Text style={styles.heroValue}>
@@ -320,13 +325,13 @@ function StrengthChart({
         ) : null}
       </View>
 
-      <Text style={styles.readout}>
+      <Animated.Text key={sel} entering={HELP_IN} style={styles.readout}>
         {shortDate(picked.day)} · {formatLoad(picked.weightKg, unit)} ×{" "}
         {picked.reps} → 1RM {formatLoad(picked.e1rmKg, unit)}
         {picked.competitionE1rmKg != null && exercise.variantOf != null
           ? ` ≈ ${formatLoad(picked.competitionE1rmKg, unit)} en ${exercise.variantOf}`
           : ""}
-      </Text>
+      </Animated.Text>
 
       <View
         style={styles.plot}
@@ -391,8 +396,9 @@ function StrengthChart({
           <Text style={styles.axisText}>{shortDate(last.day)}</Text>
         ) : null}
       </View>
-    </View>
+    </Animated.View>
   );
+
 }
 
 /* ── Barras por semana ────────────────────────────────────────────────────── */
@@ -421,9 +427,9 @@ function WeeklyBars({
       <Text style={styles.sectionLabel}>{title}</Text>
       <View style={styles.card}>
         {picked !== undefined ? (
-          <Text style={styles.readout}>
+          <Animated.Text key={sel} entering={HELP_IN} style={styles.readout}>
             Semana del {shortDate(picked.weekStart)}: {format(value(picked))}
-          </Text>
+          </Animated.Text>
         ) : null}
         <View style={styles.bars}>
           {values.map((v, i) => (
@@ -435,7 +441,8 @@ function WeeklyBars({
               accessibilityLabel={`Semana del ${shortDate(weeks[i]?.weekStart ?? "")}: ${format(v)}`}
             >
               <View style={styles.barSlot}>
-                <View
+                <Animated.View
+                  entering={barIn(i)}
                   style={[
                     styles.bar,
                     {
@@ -495,13 +502,14 @@ function Muscles({ muscles }: { muscles: ProgressOut["muscles"] }) {
             Solo básicos en las últimas 4 semanas.
           </Text>
         ) : (
-          muscles.map((m) => (
+          muscles.map((m, i) => (
             <View key={m.muscle} style={styles.hRow}>
               <Text style={styles.hLabel} numberOfLines={1}>
                 {muscleLabel(m.muscle)}
               </Text>
               <View style={styles.hTrack}>
-                <View
+                <Animated.View
+                  entering={barInX(i)}
                   style={[styles.hBar, { width: `${(m.sets / max) * 100}%` }]}
                 />
               </View>
@@ -601,13 +609,14 @@ const styles = StyleSheet.create({
   bars: { flexDirection: "row", alignItems: "flex-end", height: BAR_H, gap: 2 },
   barCol: { flex: 1, height: BAR_H },
   barSlot: { flex: 1, justifyContent: "flex-end" },
-  bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4, transformOrigin: "bottom" },
   barOn: { borderWidth: 1, borderColor: color.text },
 
   hRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   hLabel: { width: 92, color: color.text, fontSize: 12.5 },
   hTrack: { flex: 1, height: 10, justifyContent: "center" },
-  hBar: { height: 10, borderRadius: 4, backgroundColor: palette.a700 },
+  hBar: { height: 10, borderRadius: 4, backgroundColor: palette.a700, transformOrigin: "left" },
+
   hValue: { width: 28, textAlign: "right", color: color.text, fontSize: 12.5 },
   footnote: { color: color.textFaint, fontSize: 11, marginTop: space.xs },
 });

@@ -32,13 +32,12 @@ import Animated, {
   interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { PressScale } from '@/components/PressScale';
-import { EASE_OUT, EASE_SHEET, SWAP_IN, haptic, project, rubberband } from '@/lib/motion';
+import { EASE_OUT, EASE_SHEET, SWAP_IN, haptic, project, rubberband, useShake } from '@/lib/motion';
 import { Ionicons } from '@expo/vector-icons';
 import { color, palette, radius, space } from '@/theme/tokens';
 import { Unit, formatNumber, parseWeightInput } from '@/lib/units';
@@ -113,7 +112,6 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
   const y = useSharedValue(Dimensions.get('window').height);
   const startY = useSharedValue(0);
   const height = useSharedValue(600);
-  const shakeX = useSharedValue(0);
 
   /** Aplica `then` ya (mismo instante que la vibración) y baja la hoja. */
   const dismiss = useCallback(
@@ -166,16 +164,7 @@ export function DeviationSheet({ target, unit, onSave, onSkip, onUnskip, onClose
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: interpolate(y.get(), [0, height.get()], [1, 0], Extrapolation.CLAMP),
   }));
-  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
-
-  function shake() {
-    haptic.error();
-    shakeX.set(
-      withSequence(
-        ...[10, -9, 7, -5, 3, 0].map((v) => withTiming(v, { duration: 45, easing: EASE_OUT })),
-      ),
-    );
-  }
+  const [shakeStyle, shake] = useShake();
 
   function stepReps(delta: number) {
     setReps((r) => Math.min(100, Math.max(0, r + delta)));

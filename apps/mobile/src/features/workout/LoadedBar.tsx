@@ -1,12 +1,17 @@
 /**
  * La barra cargada: los discos de un lado, en sus colores reales.
  *
+ * Cuando cambia la carga, solo el disco que cambia entra deslizándose desde la
+ * manga (la `key` es posición + disco): se ve qué hay que poner o quitar.
+ *
  * Ahorra la cuenta mental entre series. No pinta nada si es la barra sola (no
  * hay cuenta que ahorrar) ni si la carga no se puede montar exacta con los
  * discos que conoce.
  */
 
 import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { PLATE_IN } from '@/lib/motion';
 import { type PlateKg, platesPerSide } from '@/lib/plates';
 import { color, plate, space } from '@/theme/tokens';
 
@@ -33,7 +38,12 @@ export function LoadedBar({ kg }: { kg: number }) {
         <View style={styles.shaft} />
         <View style={styles.collar} />
         {plates.map((p, i) => (
-          <View key={i} style={[styles.plate, SIZE[p], { backgroundColor: plate[p] }]} />
+          <Animated.View
+            key={`${i}-${p}`}
+            entering={PLATE_IN}
+            style={[styles.plate, SIZE[p], { backgroundColor: plate[p] }]}
+          />
+
         ))}
         <View style={styles.sleeve} />
       </View>

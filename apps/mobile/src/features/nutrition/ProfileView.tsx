@@ -13,7 +13,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { ApiError } from '@/api/client';
 import { getBody, listWeights, putBody } from '@/api/endpoints';
@@ -21,7 +21,7 @@ import type { ActivityLevel, BodyIn, BodyOut, Sex, WeightOut } from '@/api/types
 import { PressScale } from '@/components/PressScale';
 import { type CloseSheet, Sheet } from '@/components/Sheet';
 import { newClientId } from '@/db';
-import { EASE_OUT, haptic } from '@/lib/motion';
+import { haptic, stagger } from '@/lib/motion';
 import { ageOn, bmi, bmiLabel, datePartsToIso, isoToDateParts, localDay } from '@/lib/nutrition';
 import { useRemote } from '@/lib/remote';
 import { useSync } from '@/stores/sync';
@@ -45,9 +45,6 @@ const ACTIVITY: { value: ActivityLevel; label: string; help: string }[] = [
 ];
 
 type Edit = 'peso' | 'altura' | 'nacimiento' | 'sexo' | 'actividad';
-
-/** Las secciones entran escalonadas al abrir la pantalla (se abre de vez en cuando). */
-const enter = (i: number) => FadeInDown.duration(250).delay(i * 50).easing(EASE_OUT);
 
 /**
  * Carga el perfil y el último peso. Sin perfil, el formulario completo.
@@ -193,7 +190,7 @@ function ProfileList({
 
   return (
     <View style={styles.page}>
-      <Animated.View entering={enter(0)} style={styles.bmiCard}>
+      <Animated.View entering={stagger(0)} style={styles.bmiCard}>
         {index !== null ? (
           <>
             <Text style={styles.bmiValue}>{index.toFixed(1)}</Text>
@@ -317,7 +314,7 @@ function ProfileList({
 
 function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
   return (
-    <Animated.View entering={enter(index)} style={styles.section}>
+    <Animated.View entering={stagger(index)} style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
       <View style={styles.group}>{children}</View>
     </Animated.View>

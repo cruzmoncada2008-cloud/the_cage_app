@@ -10,11 +10,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/PressScale';
 import { Sheet } from '@/components/Sheet';
-import { EASE_OUT, haptic } from '@/lib/motion';
+import { CARD_MOVE, EASE_OUT, haptic } from '@/lib/motion';
 import { type LocalMeal, type MealSlot, rescaleMeal, stepGrams, sumMacros } from '@/lib/nutrition';
 import { color, palette, radius, space, type } from '@/theme/tokens';
 
@@ -22,7 +22,6 @@ import { Segmented } from './Segmented';
 
 // Fuera del componente: un builder dentro del render se reconstruye cada vez.
 const CARD_IN = FadeIn.duration(200).easing(EASE_OUT);
-const CARD_MOVE = LinearTransition.duration(200).easing(EASE_OUT);
 
 const CARD_W = 148;
 

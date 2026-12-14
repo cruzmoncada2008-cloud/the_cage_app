@@ -38,11 +38,15 @@ import type {
   UserOut,
 } from '@/api/types';
 import { muscleLabel } from '@/lib/muscles';
+import Animated from 'react-native-reanimated';
+
+import { PressScale } from '@/components/PressScale';
 import { Screen } from '@/components/Screen';
 import { NewMesoSheet } from '@/features/mesos/NewMesoSheet';
 import { PlanGrid } from '@/features/mesos/PlanGrid';
 import { VolumeChart } from '@/features/mesos/VolumeChart';
 import { layoutSummary } from '@/lib/days';
+import { CARD_IN } from '@/lib/motion';
 import { formatNumber } from '@/lib/units';
 import { useRemote } from '@/lib/remote';
 import { useApp } from '@/stores/app';
@@ -116,12 +120,12 @@ function CoachList({ onOpen }: { onOpen: (id: string) => void }) {
         ) : null}
 
         {list.map((m) => (
-          <Pressable
+          <PressScale
             key={m.id}
             onPress={() => onOpen(m.id)}
             accessibilityRole="button"
             accessibilityLabel={`Abrir ${m.name} de ${m.athleteName}`}
-            style={({ pressed }) => [styles.mesoRow, pressed && { opacity: 0.7 }]}
+            style={styles.mesoRow}
           >
             <View style={styles.rowText}>
               <Text style={styles.name}>{m.name}</Text>
@@ -133,8 +137,9 @@ function CoachList({ onOpen }: { onOpen: (id: string) => void }) {
               <Text style={styles.muscle}>{layoutSummary(m.daysPerWeek, m.days)}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={color.textFaint} />
-          </Pressable>
+          </PressScale>
         ))}
+
       </ScrollView>
 
       <NewMesoSheet
@@ -428,12 +433,13 @@ function Loading() {
 
 function Empty({ title, body }: { title: string; body: string }) {
   return (
-    <View style={styles.center}>
+    <Animated.View entering={CARD_IN} style={styles.center}>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyBody}>{body}</Text>
-    </View>
+    </Animated.View>
   );
 }
+
 
 function Failure({
   message,
@@ -445,7 +451,7 @@ function Failure({
   onRetry: () => void;
 }) {
   return (
-    <View style={styles.center}>
+    <Animated.View entering={CARD_IN} style={styles.center}>
       <Ionicons
         name={offline ? 'cloud-offline-outline' : 'alert-circle-outline'}
         size={28}
@@ -460,9 +466,10 @@ function Failure({
       >
         <Text style={styles.emptyBody}>Reintentar</Text>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
+
 
 const styles = StyleSheet.create({
   list: { padding: space.lg, paddingTop: 0, gap: space.sm, paddingBottom: space.xxl },

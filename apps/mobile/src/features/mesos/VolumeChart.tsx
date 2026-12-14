@@ -7,6 +7,8 @@
  */
 
 import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { barIn } from '@/lib/motion';
 import { color, palette, radius, space } from '@/theme/tokens';
 
 const CHART_HEIGHT = 76;
@@ -35,7 +37,8 @@ export function VolumeChart({ weeks, currentIndex, deload }: Props) {
           return (
             <View key={i} style={styles.column}>
               <View style={styles.barSlot}>
-                <View
+                <Animated.View
+                  entering={barIn(i)}
                   style={[
                     styles.bar,
                     {
@@ -91,7 +94,8 @@ const styles = StyleSheet.create({
   },
   column: { flex: 1, alignItems: 'center', gap: 6 },
   barSlot: { width: '100%', height: CHART_HEIGHT, justifyContent: 'flex-end' },
-  bar: { width: '100%', borderRadius: 1 },
+  bar: { width: '100%', borderRadius: 1, transformOrigin: 'bottom' },
+
   tick: { color: color.textFaint, fontSize: 12 },
   tickNow: { color: palette.a200, fontWeight: '600' },
   legend: {
