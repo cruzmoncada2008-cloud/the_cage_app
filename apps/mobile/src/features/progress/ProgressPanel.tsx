@@ -432,7 +432,9 @@ function WeeklyBars({
           </Animated.Text>
         ) : null}
         <View style={styles.bars}>
-          {values.map((v, i) => (
+          {values.map((v, i) => {
+            const h = v === 0 ? 2 : Math.max(3, Math.round((v / max) * BAR_H));
+            return (
             <Pressable
               key={i}
               onPress={() => setSel(i)}
@@ -442,14 +444,11 @@ function WeeklyBars({
             >
               <View style={styles.barSlot}>
                 <Animated.View
-                  entering={barIn(i)}
+                  entering={barIn(i, h)}
                   style={[
                     styles.bar,
                     {
-                      height:
-                        v === 0
-                          ? 2
-                          : Math.max(3, Math.round((v / max) * BAR_H)),
+                      height: h,
                       backgroundColor:
                         v === 0
                           ? palette.n800
@@ -462,7 +461,9 @@ function WeeklyBars({
                 />
               </View>
             </Pressable>
-          ))}
+            );
+          })}
+
         </View>
         <View style={styles.xLabels}>
           <Text style={styles.axisText}>
@@ -491,6 +492,9 @@ function TonnageBars({ weeks }: { weeks: WeekVolumeOut[] }) {
 
 function Muscles({ muscles }: { muscles: ProgressOut["muscles"] }) {
   const max = Math.max(...muscles.map((m) => m.sets), 1);
+  // La barra crece desde la izquierda solo si sabe su ancho en px (ver
+  // `barInX`): se pinta cuando la pista ya se midió. Todas miden lo mismo.
+  const [trackW, setTrackW] = useState(0);
   return (
     <View>
       <Text style={styles.sectionLabel}>
@@ -507,12 +511,21 @@ function Muscles({ muscles }: { muscles: ProgressOut["muscles"] }) {
               <Text style={styles.hLabel} numberOfLines={1}>
                 {muscleLabel(m.muscle)}
               </Text>
-              <View style={styles.hTrack}>
-                <Animated.View
-                  entering={barInX(i)}
-                  style={[styles.hBar, { width: `${(m.sets / max) * 100}%` }]}
-                />
+              <View
+                style={styles.hTrack}
+                onLayout={(e: LayoutChangeEvent) => {
+                  const w = Math.round(e.nativeEvent.layout.width);
+                  if (w !== trackW) setTrackW(w);
+                }}
+              >
+                {trackW > 0 ? (
+                  <Animated.View
+                    entering={barInX(i, (m.sets / max) * trackW)}
+                    style={[styles.hBar, { width: (m.sets / max) * trackW }]}
+                  />
+                ) : null}
               </View>
+
               <Text style={styles.hValue}>{m.sets}</Text>
             </View>
           ))
@@ -609,13 +622,14 @@ const styles = StyleSheet.create({
   bars: { flexDirection: "row", alignItems: "flex-end", height: BAR_H, gap: 2 },
   barCol: { flex: 1, height: BAR_H },
   barSlot: { flex: 1, justifyContent: "flex-end" },
-  bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4, transformOrigin: "bottom" },
+  bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   barOn: { borderWidth: 1, borderColor: color.text },
 
   hRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   hLabel: { width: 92, color: color.text, fontSize: 12.5 },
   hTrack: { flex: 1, height: 10, justifyContent: "center" },
-  hBar: { height: 10, borderRadius: 4, backgroundColor: palette.a700, transformOrigin: "left" },
+  hBar: { height: 10, borderRadius: 4, backgroundColor: palette.a700 },
+
 
   hValue: { width: 28, textAlign: "right", color: color.text, fontSize: 12.5 },
   footnote: { color: color.textFaint, fontSize: 11, marginTop: space.xs },

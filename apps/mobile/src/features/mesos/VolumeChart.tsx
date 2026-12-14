@@ -34,15 +34,16 @@ export function VolumeChart({ weeks, currentIndex, deload }: Props) {
         {weeks.map((v, i) => {
           const isDeload = i === lastIndex;
           const isNow = i === currentIndex;
+          const h = Math.max(3, Math.round((v / max) * CHART_HEIGHT));
           return (
             <View key={i} style={styles.column}>
               <View style={styles.barSlot}>
                 <Animated.View
-                  entering={barIn(i)}
+                  entering={barIn(i, h)}
                   style={[
                     styles.bar,
                     {
-                      height: Math.max(3, Math.round((v / max) * CHART_HEIGHT)),
+                      height: h,
                       backgroundColor: isDeload
                         ? palette.n700
                         : isNow
@@ -94,7 +95,8 @@ const styles = StyleSheet.create({
   },
   column: { flex: 1, alignItems: 'center', gap: 6 },
   barSlot: { width: '100%', height: CHART_HEIGHT, justifyContent: 'flex-end' },
-  bar: { width: '100%', borderRadius: 1, transformOrigin: 'bottom' },
+  bar: { width: '100%', borderRadius: 1 },
+
 
   tick: { color: color.textFaint, fontSize: 12 },
   tickNow: { color: palette.a200, fontWeight: '600' },

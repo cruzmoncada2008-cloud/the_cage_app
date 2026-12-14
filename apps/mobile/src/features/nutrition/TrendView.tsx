@@ -97,19 +97,18 @@ function Chart({
         <Text style={styles.value}>{last === undefined ? '' : Math.round(last * 10) / 10}</Text>
       </View>
       <View style={styles.bars}>
-        {values.map((v, i) => (
-          <View key={`${labels[i]}-${i}`} style={styles.col}>
-            <Animated.View
-              entering={barIn(i)}
-              style={[
-                styles.bar,
-                i === values.length - 1 && styles.barLast,
-                { height: v === null ? 2 : Math.max(2, ((v - floor) / (max - floor || 1)) * HEIGHT) },
-              ]}
-            />
-            <Text style={styles.label}>{labels[i]}</Text>
-          </View>
-        ))}
+        {values.map((v, i) => {
+          const h = v === null ? 2 : Math.max(2, ((v - floor) / (max - floor || 1)) * HEIGHT);
+          return (
+            <View key={`${labels[i]}-${i}`} style={styles.col}>
+              <Animated.View
+                entering={barIn(i, h)}
+                style={[styles.bar, i === values.length - 1 && styles.barLast, { height: h }]}
+              />
+              <Text style={styles.label}>{labels[i]}</Text>
+            </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -129,7 +128,8 @@ const styles = StyleSheet.create({
   value: { color: color.accent, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: HEIGHT + 16 },
   col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 2 },
-  bar: { width: '70%', borderRadius: 3, backgroundColor: palette.n800, transformOrigin: 'bottom' },
+  bar: { width: '70%', borderRadius: 3, backgroundColor: palette.n800 },
+
 
   barLast: { backgroundColor: color.accent },
   label: { color: color.textMuted, fontSize: 9, fontVariant: ['tabular-nums'] },

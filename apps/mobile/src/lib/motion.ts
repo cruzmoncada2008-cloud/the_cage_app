@@ -76,28 +76,51 @@ export const CARD_MOVE = LinearTransition.duration(200).easing(EASE_OUT);
 export const stagger = (i: number) => FadeInDown.duration(250).delay(i * 50).easing(EASE_OUT);
 
 /**
- * Una barra de gráfica que crece desde su base la primera vez que se pinta
- * (la barra lleva `transformOrigin` en su base: 'bottom' o 'left'). Escala, no
- * ancho ni alto: eso re-maqueta la fila entera en cada frame. Con un pequeño
- * escalonado, tope de 10 barras para que la última no tarde. Precalculadas: un
- * builder dentro del render se reconstruye en cada render.
+ * Una barra de gráfica que crece desde su base la primera vez que se pinta.
+ * Escala, no ancho ni alto: eso re-maqueta la fila entera en cada frame. Con
+ * un pequeño escalonado, tope de 10 barras para que la última no tarde.
+ *
+ * La escala va desde el centro: en una entrada, Reanimated no respeta el
+ * `transformOrigin` del estilo (en el teléfono crecían desde la mitad). Por
+ * eso la barra arranca desplazada media longitud hacia su base y el
+ * desplazamiento se va a cero con la misma curva que la escala: la base no se
+ * mueve. Necesita la longitud real en px.
+ *
+ * Se guardan en caché: un builder dentro del render se reconstruiría en cada
+ * render, y las longitudes de una gráfica se repiten.
  */
-function growKeyframes(axis: 'scaleX' | 'scaleY') {
-  return Array.from({ length: 11 }, (_, i) =>
-    new Keyframe({
-      0: { opacity: 0, transform: [axis === 'scaleY' ? { scaleY: 0 } : { scaleX: 0 }] },
-      100: { opacity: 1, transform: [axis === 'scaleY' ? { scaleY: 1 } : { scaleX: 1 }], easing: EASE_OUT },
-    })
-      .duration(300)
-      .delay(i * 20),
-  );
+function makeGrow(axis: 'x' | 'y', i: number, len: number) {
+  // Translate primero: si fuera después de la escala, también se escalaría.
+  return new Keyframe(
+    axis === 'y'
+      ? {
+          0: { opacity: 0, transform: [{ translateY: len / 2 }, { scaleY: 0 }] },
+          100: { opacity: 1, transform: [{ translateY: 0 }, { scaleY: 1 }], easing: EASE_OUT },
+        }
+      : {
+          0: { opacity: 0, transform: [{ translateX: -len / 2 }, { scaleX: 0 }] },
+          100: { opacity: 1, transform: [{ translateX: 0 }, { scaleX: 1 }], easing: EASE_OUT },
+        },
+  )
+    .duration(300)
+    .delay(Math.min(i, 10) * 20);
 }
-const BAR_IN_Y = growKeyframes('scaleY');
-const BAR_IN_X = growKeyframes('scaleX');
-/** Barra vertical (columna): crece hacia arriba. */
-export const barIn = (i: number) => BAR_IN_Y[Math.min(i, 10)];
-/** Barra horizontal (fila): crece hacia la derecha. */
-export const barInX = (i: number) => BAR_IN_X[Math.min(i, 10)];
+const grown = new Map<string, ReturnType<typeof makeGrow>>();
+function grow(axis: 'x' | 'y', i: number, length: number) {
+  const len = Math.round(length);
+  const key = `${axis}${len}-${Math.min(i, 10)}`;
+  let k = grown.get(key);
+  if (k === undefined) {
+    k = makeGrow(axis, i, len);
+    grown.set(key, k);
+  }
+  return k;
+}
+/** Barra vertical (columna) de `height` px: crece hacia arriba desde su base. */
+export const barIn = (i: number, height: number) => grow('y', i, height);
+/** Barra horizontal (fila) de `width` px: crece hacia la derecha desde su base. */
+export const barInX = (i: number, width: number) => grow('x', i, width);
+
 
 
 /** Un disco que se monta en la barra: entra desde la manga, 6 px, en 150 ms. */
