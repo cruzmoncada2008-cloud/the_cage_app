@@ -307,6 +307,11 @@ function MesoDetail({ id, onBack }: { id: string; onBack: (() => void) | null })
   }
 
   const current = meso.currentWeekIndex;
+  // Semanas de deload, 0-based: la de mitad de bloque y/o la última.
+  const deloadIndexes = [
+    ...(meso.deloadWeek != null ? [meso.deloadWeek - 1] : []),
+    ...(meso.finalDeload ? [meso.totalWeeks - 1] : []),
+  ];
 
   return (
     <Screen
@@ -315,7 +320,7 @@ function MesoDetail({ id, onBack }: { id: string; onBack: (() => void) | null })
         meso.finalDeload
           ? `${meso.totalWeeks - 1} semanas + deload`
           : `${meso.totalWeeks} ${meso.totalWeeks === 1 ? 'semana' : 'semanas'}`
-      } · semana ${current + 1} en curso`}
+      }${meso.deloadWeek != null ? ` · deload en la S${meso.deloadWeek}` : ''} · semana ${current + 1} en curso`}
       leading={back}
     >
       <ScrollView
@@ -360,7 +365,8 @@ function MesoDetail({ id, onBack }: { id: string; onBack: (() => void) | null })
 
         {isCoach && tab === 'proyeccion' ? (
           <>
-        <VolumeChart weeks={weeklyVolume} currentIndex={current} deload={meso.finalDeload} />
+        <VolumeChart weeks={weeklyVolume} currentIndex={current} deloadIndexes={deloadIndexes} />
+
 
         <Text style={styles.sectionLabel}>Progresión por ejercicio</Text>
 

@@ -53,7 +53,35 @@ async def test_sin_deload_final_la_ultima_semana_es_normal(
 
 
 @pytest.mark.asyncio
+async def test_deload_a_mitad_de_bloque(
+    client: AsyncClient,
+    mundo: dict,
+    session: AsyncSession,
+) -> None:
+    """La semana `deload_week` es deload en la sesion, el plan y el detalle."""
+    meso = (await _crear_meso(client, mundo, [_accesorio(mundo)], total_weeks=3)).json()
+    await session.execute(
+        update(Mesocycle)
+        .where(Mesocycle.id == uuid.UUID(meso["id"]))
+        .values(final_deload=False, deload_week=2)
+    )
+    await session.commit()
+
+    s2 = (await _sesion(client, mundo, meso["id"], semana=2)).json()
+    assert s2["isDeload"] is True
+    s3 = (await _sesion(client, mundo, meso["id"], semana=3)).json()
+    assert s3["isDeload"] is False
+    grid = (
+        await client.get(f"/api/v1/mesocycles/{meso['id']}/plan", headers=mundo["ca"])
+    ).json()
+    assert [c["isDeload"] for c in grid["rows"][0]["weeks"]] == [False, True, False]
+    detalle = (await client.get(f"/api/v1/mesocycles/{meso['id']}", headers=mundo["ca"])).json()
+    assert detalle["deloadWeek"] == 2
+
+
+@pytest.mark.asyncio
 async def test_por_defecto_la_ultima_semana_sigue_siendo_deload(
+
     client: AsyncClient,
     mundo: dict,
 ) -> None:

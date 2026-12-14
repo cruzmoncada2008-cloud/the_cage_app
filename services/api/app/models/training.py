@@ -246,6 +246,10 @@ class Mesocycle(Base, TimestampMixin):
             name="semana_actual_dentro_del_bloque",
         ),
         CheckConstraint("days_per_week >= 1 AND days_per_week <= 7", name="dias_por_semana"),
+        CheckConstraint(
+            "deload_week IS NULL OR (deload_week >= 1 AND deload_week <= total_weeks)",
+            name="deload_dentro_del_bloque",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
@@ -289,6 +293,19 @@ class Mesocycle(Base, TimestampMixin):
     final_deload: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+
+    #: Una semana de deload a MITAD de bloque: descargar antes de las semanas
+    #: mas pesadas. NULL = ninguna. Va aparte de `final_deload`; un bloque
+    #: puede tener las dos. Su contenido (menos series, RIR alto) lo pautan las
+    #: prescripciones de esa semana, como cualquier otra.
+    deload_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    def is_deload_week(self, week_number: int) -> bool:
+        """Si esa semana es un deload: la de mitad de bloque o la ultima."""
+        return week_number == self.deload_week or (
+            self.final_deload and week_number == self.total_weeks
+        )
+
 
     exercises: Mapped[list[MesocycleExercise]] = relationship(
         back_populates="mesocycle",

@@ -495,6 +495,7 @@ def project_grid(
     total_weeks: int,
     one_rm_kg: float | None = None,
     final_deload: bool = True,
+    deload_week: int | None = None,
 ) -> list[dict]:
     """Que hara este ejercicio en cada semana del bloque.
 
@@ -534,7 +535,9 @@ def project_grid(
     anchor_week = 1
 
     for week in range(1, total_weeks + 1):
-        is_deload = final_deload and week == total_weeks
+        # La de mitad de bloque o la ultima (`Mesocycle.is_deload_week`).
+        is_deload = week == deload_week or (final_deload and week == total_weeks)
+
         p = effective_prescription(mex, week)
 
         rep_lo = p.rep_lo if p is not None and p.rep_lo is not None else mex.rep_lo

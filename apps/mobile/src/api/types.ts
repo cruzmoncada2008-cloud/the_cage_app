@@ -218,6 +218,8 @@ export interface MesocycleOut {
   daysPerWeek: number;
   /** La última semana es el deload. false en los bloques de un programa por fases. */
   finalDeload: boolean;
+  /** Semana de deload a mitad de bloque (1-based). null = ninguna. */
+  deloadWeek?: number | null;
   days: MesocycleDayOut[];
   exercises: MesocycleExerciseOut[];
 }
@@ -391,6 +393,9 @@ export interface AthleteSummaryOut {
   totalWeeks: number | null;
   /** La última semana del bloque es el deload. */
   finalDeload: boolean;
+  /** Semana de deload a mitad de bloque (1-based). null = ninguna. */
+  deloadWeek?: number | null;
+
   progress: number;
   adherence: number | null;
   alerts: AlertOut[];

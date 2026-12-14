@@ -14,17 +14,17 @@ import { color, palette, radius, space } from '@/theme/tokens';
 const CHART_HEIGHT = 76;
 
 interface Props {
-  /** Hard sets por semana. Con `deload`, la última entrada es el deload. */
+  /** Hard sets por semana. */
   weeks: number[];
   /** Índice 0-based de la semana en curso. */
   currentIndex: number;
-  /** La última semana es el deload. */
-  deload: boolean;
+  /** Índices 0-based de las semanas de deload (a mitad de bloque y/o la última). */
+  deloadIndexes: number[];
 }
 
-export function VolumeChart({ weeks, currentIndex, deload }: Props) {
+export function VolumeChart({ weeks, currentIndex, deloadIndexes }: Props) {
   const max = Math.max(...weeks, 1);
-  const lastIndex = deload ? weeks.length - 1 : -1;
+  const deload = deloadIndexes.length > 0;
 
   return (
     <View style={styles.card}>
@@ -32,7 +32,8 @@ export function VolumeChart({ weeks, currentIndex, deload }: Props) {
 
       <View style={styles.plot}>
         {weeks.map((v, i) => {
-          const isDeload = i === lastIndex;
+          const isDeload = deloadIndexes.includes(i);
+
           const isNow = i === currentIndex;
           const h = Math.max(3, Math.round((v / max) * CHART_HEIGHT));
           return (

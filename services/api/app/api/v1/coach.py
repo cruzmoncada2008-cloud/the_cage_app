@@ -178,6 +178,8 @@ async def athlete_summary(
         current_week=(meso.current_week_index + 1) if meso else None,
         total_weeks=meso.total_weeks if meso else None,
         final_deload=meso.final_deload if meso else True,
+        deload_week=meso.deload_week if meso else None,
+
         progress=(round((meso.current_week_index + 1) / meso.total_weeks * 100) if meso else 0),
         adherence=round(completed / planned * 100) if planned else None,
         alerts=[_to_alert_out(a) for a in alerts],

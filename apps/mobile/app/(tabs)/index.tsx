@@ -420,7 +420,8 @@ export default function WorkoutScreen() {
           <Ionicons name="arrow-down" size={14} color={color.textMuted} />
           <Text style={styles.deloadText}>
             <Text style={styles.deloadStrong}>Semana de deload. </Text>
-            Menos sets y menos peso para que llegues fresco al próximo bloque.
+            Menos sets y menos peso para que llegues fresco a lo que viene.
+
           </Text>
         </View>
       ) : null}

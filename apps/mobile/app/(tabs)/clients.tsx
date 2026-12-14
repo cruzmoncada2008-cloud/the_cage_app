@@ -300,7 +300,14 @@ function ClientDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 const isNow = n === current;
                 const past = n < current;
                 const state =
-                  n === total && c.finalDeload ? 'deload' : isNow ? 'ahora' : past ? 'hecha' : '—';
+                  (n === total && c.finalDeload) || n === c.deloadWeek
+                    ? 'deload'
+                    : isNow
+                      ? 'ahora'
+                      : past
+                        ? 'hecha'
+                        : '—';
+
                 return (
                   <View
                     key={n}
