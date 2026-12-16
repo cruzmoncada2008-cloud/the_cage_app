@@ -29,10 +29,12 @@ import type { NextUpOut, SessionOut, SetLogIn } from '@/api/types';
 import {
   cacheSession,
   newClientId,
+  readCachedSession,
   readLastCachedSession,
   upsertSetLog,
 } from '@/db';
-import { unsentFor } from '@/lib/unsent';
+import { type LocalMark, applyMark } from '@/lib/marks';
+import { type Unsent, unsentFor } from '@/lib/unsent';
 import {
   enqueueComplete,
   enqueueFeedback,
@@ -40,22 +42,6 @@ import {
   unsentRows,
 } from '@/sync/queue';
 import { useSync } from '@/stores/sync';
-
-/** Lo que el atleta marcó y todavía no confirmó el servidor. */
-interface LocalMark {
-  done: boolean;
-  weightKg: number | null;
-  reps: string | null;
-  rpe: string | null;
-  /** Las partes tras la primera en un set con técnica: "4+3". */
-  subSets: string | null;
-  /** El peso escrito como texto ("banda verde"), con `weightKg` en null. */
-  loadNote: string | null;
-  /** El set no se hizo, y por qué. */
-  skipReason: string | null;
-  /** ISO 8601: cuándo se marcó. */
-  loggedAt: string | null;
-}
 
 interface WorkoutState {
   session: SessionOut | null;
@@ -148,19 +134,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
       // Lo hecho sin red se pinta encima: la caché (y el servidor, hasta que
       // la cola suba) no lo tienen.
       const unsent = session === null ? null : unsentFor(rows, session.id);
-      const marks: Record<string, LocalMark> = {};
-      for (const [k, s] of Object.entries(unsent?.sets ?? {})) {
-        marks[k] = {
-          done: s.done,
-          weightKg: s.weightKg,
-          reps: s.reps,
-          rpe: s.rpe,
-          subSets: s.subSets,
-          loadNote: s.loadNote ?? null,
-          skipReason: s.skipReason ?? null,
-          loggedAt: s.loggedAt,
-        };
-      }
+      const marks = unsent === null ? {} : marksOf(unsent);
       const savedOffline = unsent?.completed === true;
       set({
         // Terminado aquí pero sin subir: no se reabre como si siguiera en curso.
@@ -216,7 +190,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
     };
 
     set({ marks: { ...get().marks, [id]: mark } });
-    await persist(sessionExerciseId, index, mark);
+    await persistMark(sessionExerciseId, index, mark);
   },
 
   reportSet: async (sessionExerciseId, index, patch) => {
@@ -237,7 +211,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
     void current;
 
     set({ marks: { ...get().marks, [id]: mark } });
-    await persist(sessionExerciseId, index, mark);
+    await persistMark(sessionExerciseId, index, mark);
   },
 
   skipSets: async (sessionExerciseId, indexes, reason) => {
@@ -254,7 +228,7 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
     const marks = { ...get().marks };
     for (const i of indexes) marks[key(sessionExerciseId, i)] = mark;
     set({ marks });
-    for (const i of indexes) await persist(sessionExerciseId, i, mark);
+    for (const i of indexes) await persistMark(sessionExerciseId, i, mark);
   },
 
   saveFeedback: async (sessionExerciseId, feedback) => {
@@ -275,15 +249,27 @@ export const useWorkout = create<WorkoutState>((set, get) => ({
   },
 }));
 
-/** Escribe la marca en SQLite y la encola. En ese orden. */
-async function persist(
+/** Lo marcado en la pantalla, sobre la sesión abierta. */
+async function persistMark(sessionExerciseId: string, index: number, mark: LocalMark): Promise<void> {
+  const session = useWorkout.getState().session;
+  if (session === null) return;
+  await logSet(session.id, sessionExerciseId, index, mark);
+  void useSync.getState().sync();
+}
+
+/**
+ * Guarda un set marcado: en SQLite, en la copia guardada de la sesión y en la
+ * cola. No sube nada: eso lo hace quien llama (`sync()` en la app, `drain()`
+ * en el widget).
+ *
+ * La usan la pantalla y el widget, que corre sin pantalla.
+ */
+export async function logSet(
+  sessionId: string,
   sessionExerciseId: string,
   index: number,
   mark: LocalMark,
 ): Promise<void> {
-  const session = useWorkout.getState().session;
-  if (session === null) return;
-
   // El clientId se genera aquí y viaja al servidor: es lo que hace que
   // reenviar el mismo set no lo duplique.
   const clientId = newClientId();
@@ -294,6 +280,11 @@ async function persist(
     rpe: mark.rpe,
     done: mark.done,
   });
+
+  const cached = await readCachedSession<SessionOut>(sessionId);
+  if (cached !== null) {
+    await cacheSession(sessionId, applyMark(cached, sessionExerciseId, index, mark));
+  }
 
   const payload: SetLogIn = {
     clientId,
@@ -309,8 +300,25 @@ async function persist(
     skipReason: mark.skipReason,
   };
 
-  await enqueueSets(session.id, [payload]);
-  void useSync.getState().sync();
+  await enqueueSets(sessionId, [payload]);
+}
+
+/** Las marcas que siguen en la cola, como las pinta la pantalla. */
+export function marksOf(unsent: Unsent): Record<string, LocalMark> {
+  const marks: Record<string, LocalMark> = {};
+  for (const [k, s] of Object.entries(unsent.sets)) {
+    marks[k] = {
+      done: s.done,
+      weightKg: s.weightKg,
+      reps: s.reps,
+      rpe: s.rpe,
+      subSets: s.subSets,
+      loadNote: s.loadNote ?? null,
+      skipReason: s.skipReason ?? null,
+      loggedAt: s.loggedAt,
+    };
+  }
+  return marks;
 }
 
 /** Lo que el servidor cree que está hecho, antes de las marcas locales. */

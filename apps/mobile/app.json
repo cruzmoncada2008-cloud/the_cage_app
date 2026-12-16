@@ -43,6 +43,24 @@
       ],
       "react-native-health-connect",
       [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "TodayWidget",
+              "label": "Entreno de hoy",
+              "description": "Tu serie de hoy: marca peso y reps sin abrir la app",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

@@ -752,3 +752,8 @@ export interface RecipeIn {
   cookedWeightG: number | null;
   portions: PortionIO[];
 }
+
+/** El token de los widgets del celular. Se ve una sola vez: el servidor guarda su hash. */
+export interface WidgetTokenOut {
+  token: string;
+}

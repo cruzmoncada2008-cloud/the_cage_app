@@ -259,6 +259,16 @@ export async function cacheSession(id: string, payload: unknown): Promise<void> 
   );
 }
 
+/** Esa sesion, tal como se guardo. */
+export async function readCachedSession<T>(id: string): Promise<T | null> {
+  const database = await openDb();
+  const row = await database.getFirstAsync<{ payload: string }>(
+    'SELECT payload FROM remote_sessions WHERE id = ?',
+    id,
+  );
+  return row === null ? null : parse<T>(row.payload);
+}
+
 /** La ultima sesion cacheada. Es lo que se abre cuando no hay red. */
 export async function readLastCachedSession<T>(): Promise<T | null> {
   const database = await openDb();

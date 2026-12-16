@@ -47,6 +47,7 @@ import type {
   UserOut,
   WeightIn,
   WeightOut,
+  WidgetTokenOut,
 } from '@/api/types';
 
 // ── Autenticación ───────────────────────────────────────────────────────────
@@ -391,4 +392,16 @@ export async function importOff(code: string): Promise<FoodOut> {
 
 export async function createRecipe(body: RecipeIn): Promise<FoodOut> {
   return request<FoodOut>('/foods/recipe', { method: 'POST', body });
+}
+
+// ── Widgets del celular ──────────────────────────────────────────────────────
+
+/** Token de solo lectura para `GET /widget`. Generar otro invalida el anterior. */
+export async function createWidgetToken(): Promise<WidgetTokenOut> {
+  return request<WidgetTokenOut>('/widget/token', { method: 'POST' });
+}
+
+/** Apaga el token de los widgets en el servidor. */
+export async function revokeWidgetToken(): Promise<void> {
+  return request<void>('/widget/token', { method: 'DELETE' });
 }

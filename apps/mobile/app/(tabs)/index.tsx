@@ -49,6 +49,7 @@ import { type SessionSummary, formatMinutes, sessionSummary } from '@/lib/summar
 import Animated, { FadeInDown, LayoutAnimationConfig } from 'react-native-reanimated';
 import { PressScale } from '@/components/PressScale';
 import { CARD_IN, EASE_OUT, SUMMARY_IN, haptic } from '@/lib/motion';
+import { firstPendingSet } from '@/lib/widget';
 import { useApp } from '@/stores/app';
 import { useSession } from '@/stores/session';
 import { useSync } from '@/stores/sync';
@@ -162,9 +163,8 @@ export default function WorkoutScreen() {
     let total = 0;
     let done = 0;
     let volumeKg = 0;
-    let firstPending: { exerciseId: string; index: number } | null = null;
 
-    for (const { exercise, sets } of resolved) {
+    for (const { sets } of resolved) {
       for (const s of sets) {
         total += 1;
         if (s.skipReason !== null) {
@@ -179,11 +179,12 @@ export default function WorkoutScreen() {
             const reps = Number.parseInt(s.loggedReps ?? '', 10);
             volumeKg += kg * (Number.isFinite(reps) ? reps : (s.targetReps ?? 0));
           }
-        } else if (firstPending === null) {
-          firstPending = { exerciseId: exercise.id, index: s.index };
         }
       }
     }
+    const pending = firstPendingSet(resolved);
+    const firstPending =
+      pending === null ? null : { exerciseId: pending.exercise.exercise.id, index: pending.set.index };
     return { total, done, volumeKg, firstPending };
   }, [resolved]);
   /**

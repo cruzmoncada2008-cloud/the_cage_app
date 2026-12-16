@@ -14,6 +14,7 @@ import { useApp } from '@/stores/app';
 import { useAuth, refreshProfile } from '@/stores/auth';
 import { useSession } from '@/stores/session';
 import { useAutoSync } from '@/sync/useAutoSync';
+import { useWidgetSync } from '@/widget/sync';
 import { color, condensed, radius, space, statusBarStyle } from '@/theme/tokens';
 
 export default function RootLayout() {
@@ -57,6 +58,10 @@ export default function RootLayout() {
 
   // La cola se vacía sola mientras haya sesión.
   useAutoSync(user != null);
+
+  // El widget "Entreno de hoy" sigue a la sesión de hoy mientras la app está
+  // abierta. Solo depende del rol: undefined = todavía no se sabe quién es.
+  useWidgetSync(user === undefined ? undefined : (user?.role ?? null));
 
   // `user === undefined` significa que todavía no se ha mirado SecureStore.
   // Sin esta espera, la app parpadearía en /login antes de entrar.

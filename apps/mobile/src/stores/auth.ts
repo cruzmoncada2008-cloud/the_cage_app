@@ -16,6 +16,7 @@ import { ApiError } from '@/api/client';
 import { login as loginRequest, logout as logoutRequest, me } from '@/api/endpoints';
 import { getUser, onTokensCleared, saveUser } from '@/api/session';
 import type { Role, UserOut } from '@/api/types';
+import { forgetWidget } from '@/widget/sync';
 
 interface AuthState {
   /** undefined = todavía no se ha mirado. null = no hay sesión. */
@@ -69,6 +70,8 @@ export const useAuth = create<AuthState>((set) => ({
   },
 
   signOut: async () => {
+    // Antes del logout: revocar el token del widget necesita la sesión abierta.
+    await forgetWidget({ revoke: true });
     await logoutRequest();
     set({ user: null, error: null });
   },
