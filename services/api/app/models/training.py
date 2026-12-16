@@ -306,7 +306,6 @@ class Mesocycle(Base, TimestampMixin):
             self.final_deload and week_number == self.total_weeks
         )
 
-
     exercises: Mapped[list[MesocycleExercise]] = relationship(
         back_populates="mesocycle",
         cascade="all, delete-orphan",

@@ -166,7 +166,6 @@ async def _to_out(session: SessionDep, meso: Mesocycle) -> MesocycleOut:
         final_deload=meso.final_deload,
         deload_week=meso.deload_week,
         days=[MesocycleDayOut(day_number=d.day_number, name=d.name) for d in meso.days],
-
         exercises=[
             MesocycleExerciseOut(
                 id=mex.id,

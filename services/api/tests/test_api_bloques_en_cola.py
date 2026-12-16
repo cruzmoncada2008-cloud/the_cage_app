@@ -81,7 +81,6 @@ async def test_deload_a_mitad_de_bloque(
 
 @pytest.mark.asyncio
 async def test_por_defecto_la_ultima_semana_sigue_siendo_deload(
-
     client: AsyncClient,
     mundo: dict,
 ) -> None:

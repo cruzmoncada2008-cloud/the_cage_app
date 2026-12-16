@@ -193,7 +193,6 @@ async def generate_session(
         day_number=day_number,
         day_label=label or f"Día {day_number}",
         is_deload=meso.is_deload_week(week_number),
-
         started_at=datetime.now(UTC),
     )
     session.add(ts)
