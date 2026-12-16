@@ -29,6 +29,7 @@ from app.api.v1 import (
     nutrition,
     records,
     sessions,
+    widget,
 )
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
@@ -79,6 +80,7 @@ for router in (
     nutrition.catalog_router,
     records.router,
     sessions.router,
+    widget.router,
 ):
     app.include_router(router, prefix=API_V1)
 

@@ -1151,3 +1151,36 @@ class RecipeIn(ApiModel):
     #: El peso del plato ya hecho. Sin él, se usa la suma de los ingredientes.
     cooked_weight_g: float | None = Field(default=None, gt=0, le=50000)
     portions: list[PortionIO] = Field(default_factory=list, max_length=6)
+
+
+# ── Widgets del celular ──────────────────────────────────────────────────────
+
+
+class WidgetTokenOut(ApiModel):
+    #: Se ve una sola vez: la base solo guarda su hash.
+    token: str
+
+
+class WidgetTrainingOut(ApiModel):
+    mesocycle: str
+    total_weeks: int
+    week_number: int
+    day_number: int
+    day_name: str | None
+    deload: bool
+    #: True si la sesion ya esta abierta (a medias), False si es la siguiente.
+    in_progress: bool
+
+
+class WidgetOut(ApiModel):
+    """Lo justo para pintar un widget: el dia de hoy, sin listas largas."""
+
+    day: date
+    #: None sin bloque activo o con el bloque terminado.
+    training: WidgetTrainingOut | None
+    #: None si falta el perfil corporal o el peso.
+    targets: MacrosOut | None
+    totals: MacrosOut
+    water_ml: int
+    water_goal_ml: int | None
+    weight_kg: float | None

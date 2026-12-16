@@ -72,6 +72,12 @@ class User(Base, TimestampMixin):
     #: admin deje de conocer la contrasena de sus clientes.
     must_change_password: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
+    #: SHA-256 del token de los widgets del celular (`/widget`). Uno por
+    #: usuario: generar otro invalida el anterior, borrarlo los apaga todos.
+    widget_token_hash: Mapped[str | None] = mapped_column(
+        String(64), unique=True, nullable=True
+    )
+
     @property
     def is_coach(self) -> bool:
         return self.role == UserRole.COACH
